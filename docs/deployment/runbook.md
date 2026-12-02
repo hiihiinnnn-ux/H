@@ -7,14 +7,14 @@
 | Vercel passenger | Git repository H, root `apps/web`, Next.js preset | Allow files outside Root Directory, Node 24, `API_INTERNAL_URL` |
 | Vercel operator | Same repository, root `apps/operator`, Next.js preset | Same API, separate host and session cookie |
 | Vercel administration | Same repository, root `apps/admin`, Next.js preset | Same API, private preview protection and separate login |
-| Render API | `render.yaml`, Docker, Starter minimum proposed | Neon runtime role, MFA key, HTTPS/WSS |
-| Render worker | `render.yaml`, Docker, Starter minimum proposed | Neon runtime role, Redis-compatible no-eviction instance |
+| Render API | `render.yaml`, Docker, `0.5c-512mb` initial plan | Neon runtime role, MFA key, HTTPS/WSS |
+| Render worker | `render.yaml`, Docker, `0.5c-512mb` initial plan | Neon runtime role, Redis-compatible no-eviction instance |
 | Neon PostgreSQL | Separate production and test projects or appropriately isolated branches | Operator-approved region, direct migration connection, retained restore history |
 | Expo | One EAS project, profiles `development`, `apk`, `production` | Project access, production HTTPS URL, controlled signing credentials, push credentials if enabled |
 | Private object storage | Private S3-compatible bucket, scoped app key | Approved region and retention, no public bucket listing or reads |
 | Email and SMS | Resend and Twilio Verify | Verified sender, Iraqi mobile delivery and owner authorization |
 
-Render Starter deployment and any billed database, storage, EAS, SMS, domain or Vercel service require owner authorization. Render free web services can suspend when idle. Use load tests and operational targets to choose production capacity. [Render service documentation](https://render.com/docs/your-first-deploy) · [Vercel monorepos](https://vercel.com/docs/monorepos)
+The Blueprint proposes Frankfurt for both Render services. Confirm the region and paid compute plan before provisioning. Any billed database, storage, EAS, SMS, domain or Vercel service requires owner authorization. Render free web services can suspend when idle. Use load tests and operational targets to choose production capacity. [Render service documentation](https://render.com/docs/your-first-deploy) · [Render Blueprint reference](https://render.com/docs/blueprint-spec) · [Vercel monorepos](https://vercel.com/docs/monorepos)
 
 ## Configuration
 
