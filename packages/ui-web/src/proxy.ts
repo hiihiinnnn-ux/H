@@ -1,3 +1,5 @@
+import { createHmac } from 'node:crypto';
+import { isIP } from 'node:net';
 import type { Credentials } from '@darb/shared';
 
 const surfaceRoutes = {
@@ -32,6 +34,14 @@ export async function proxy(request: Request, path: string[], surface: keyof typ
   upstream.search = source.search;
   const headers = new Headers({ Accept: 'application/json' });
   if (token) headers.set('Authorization', `Bearer ${token}`);
+  const gatewayKey = process.env.DARB_GATEWAY_KEY;
+  const ip = process.env.VERCEL ? request.headers.get('x-vercel-forwarded-for')?.trim() : undefined;
+  if (gatewayKey && ip && isIP(ip)) {
+    const time = String(Date.now());
+    headers.set('X-Darb-Client-IP',ip);
+    headers.set('X-Darb-Assertion-Time',time);
+    headers.set('X-Darb-Assertion',createHmac('sha256',gatewayKey).update(`${time}\n${method}\n${upstream.pathname}\n${ip}`).digest('hex'));
+  }
   let body: string | undefined;
   if (method !== 'GET' && method !== 'DELETE') {
     const size = endpoint.endsWith('/documents') ? 7_100_000 : 98_304;

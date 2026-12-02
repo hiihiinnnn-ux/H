@@ -1,0 +1,11 @@
+appId: space.elsai.darb
+---
+- launchApp
+- assertVisible: "وين وجهتك؟"
+- tapOn: "حسابي"
+- tapOn: "English"
+- assertVisible: "Profile"
+- tapOn: "Home"
+- assertVisible: "Where are you going?"
+- tapOn: "Tickets"
+- assertVisible: "Tickets"

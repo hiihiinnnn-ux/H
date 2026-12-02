@@ -1,0 +1,24 @@
+receivers:
+  prometheus:
+    config:
+      scrape_configs:
+        - job_name: darb-api
+          scheme: https
+          metrics_path: /v1/metrics
+          scrape_interval: 30s
+          authorization:
+            type: Bearer
+            credentials: ${env:DARB_METRICS_TOKEN}
+          static_configs:
+            - targets: ["${env:DARB_API_HOST}"]
+processors:
+  batch:
+exporters:
+  debug:
+    verbosity: basic
+service:
+  pipelines:
+    metrics:
+      receivers: [prometheus]
+      processors: [batch]
+      exporters: [debug]

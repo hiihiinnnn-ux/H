@@ -1,0 +1,13 @@
+.git
+**/node_modules
+**/.next
+**/dist
+**/.expo
+.turbo
+.env*
+**/.env*
+**/*.apk
+**/*.aab
+**/*.keystore
+**/*.jks
+**/credentials.json

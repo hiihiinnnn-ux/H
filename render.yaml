@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: darb-api
+    runtime: docker
+    plan: starter
+    dockerfilePath: ./infrastructure/docker/Dockerfile
+    healthCheckPath: /v1/health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: MFA_ENCRYPTION_KEY
+        sync: false
+      - key: PUBLIC_WS_URL
+        sync: false
+      - key: DARB_GATEWAY_KEY
+        sync: false
+  - type: worker
+    name: darb-worker
+    runtime: docker
+    plan: starter
+    dockerfilePath: ./infrastructure/docker/Dockerfile
+    dockerCommand: pnpm --filter @darb/worker start
+    autoDeployTrigger: "off"
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false

@@ -1,0 +1,20 @@
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: darb
+      POSTGRES_PASSWORD: darb_local_only
+      POSTGRES_DB: darb
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: [darb_dev_postgres:/var/lib/postgresql]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U darb -d darb"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--maxmemory-policy", "noeviction"]
+    ports: ["127.0.0.1:6379:6379"]
+volumes:
+  darb_dev_postgres:

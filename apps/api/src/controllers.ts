@@ -7,14 +7,13 @@ import { z } from 'zod';
 import { Administration } from './admin';
 import { Auth } from './auth';
 import { TransportBooking } from './booking';
-import { bearer, limit, parse } from './common';
+import { bearer, clientIp as ip, limit, parse } from './common';
 import { Groups } from './groups';
 import { Operator } from './operator';
 import { Documents } from './storage';
 import { pushToken, Tracking } from './tracking';
 
 const id = (value: unknown) => parse(uuid, value);
-const ip = (r: Request) => r.ip ?? r.socket.remoteAddress ?? 'unknown';
 
 @ApiTags('System')
 @Controller()

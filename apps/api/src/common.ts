@@ -1,6 +1,7 @@
 import { HttpException } from '@nestjs/common';
 import type { Request } from 'express';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { isIP } from 'node:net';
 import type { ZodType } from 'zod';
 import { one, type Sql } from '@darb/database';
 
@@ -23,6 +24,18 @@ export function databaseCode(error: unknown) {
 export const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
 export const randomToken = () => randomBytes(32).toString('base64url');
 export const bearer = (request: Request) => request.header('authorization')?.match(/^Bearer ([A-Za-z0-9_-]{43})$/)?.[1];
+
+export function clientIp(request: Request) {
+  const secret = process.env.DARB_GATEWAY_KEY;
+  const ip = request.header('x-darb-client-ip');
+  const time = request.header('x-darb-assertion-time') ?? '';
+  const signature = request.header('x-darb-assertion') ?? '';
+  if (secret && ip && isIP(ip) && /^\d{13}$/.test(time) && Math.abs(Date.now()-Number(time)) <= 30_000 && /^[a-f0-9]{64}$/.test(signature)) {
+    const expected = createHmac('sha256',secret).update(`${time}\n${request.method}\n${request.path}\n${ip}`).digest();
+    if (timingSafeEqual(expected,Buffer.from(signature,'hex'))) return ip;
+  }
+  return request.ip ?? request.socket.remoteAddress ?? 'unknown';
+}
 
 export async function limit(db: Sql, scope: string, maximum: number, windowSeconds: number) {
   const row = await one<{ hits: number }>(db, `INSERT INTO rate_counters (scope,bucket,hits)
