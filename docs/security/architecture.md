@@ -12,7 +12,7 @@ The architecture is informed by OWASP web, API and mobile guidance. A release st
 | GPS stalking, stale and fabricated display | Trip- and session-scoped grants, retained timestamps, bounded samples, deny access after trip ends | Evaluate device attestation, physical GPS spoofing, permission revocation, background behavior and telemetry capacity. |
 | Document disclosure and malicious uploads | Private bucket, strict byte limits, PNG/JPEG signatures, short signed attachment links and audit records | Add server-side image re-encoding or quarantine scanning and a breached-document response exercise. |
 | Payment fraud | Boarding cash confirmation, unique payment and provider mappings, provider verification interface and event amount matching | Merchant-approved implementation, settlement controls and reconciliation exercises. |
-| Dependency and secret exposure | Lockfile audit, GitHub secret scan, no production data in fixtures, error redaction | Pin approved actions, send alerts to the security owner and set a patch SLA. |
+| Dependency and secret exposure | Lockfile audit, SHA-pinned GitHub actions, secret scan, isolated fixtures, error redaction | Send alerts to the security owner and set a patch SLA. |
 
 OWASP review scope includes authorization, injection, SSRF, CSRF, browser content security, session handling, mobile local data, camera, offline tickets and all provider callbacks. Infrastructure must terminate TLS and forward to fixed origins. PostgreSQL locks protect integrity across clients. Production document and payment endpoints require separate vendor and data reviews.
 
