@@ -1,0 +1,29 @@
+{
+  "name": "project-h",
+  "private": true,
+  "packageManager": "pnpm@10.34.9",
+  "engines": { "node": ">=24.11.0" },
+  "scripts": {
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "lint": "eslint .",
+    "dev": "turbo run dev --parallel",
+    "test": "tsx --tsconfig apps/api/tsconfig.json --test tests/unit/*.test.ts",
+    "test:integration": "tsx --tsconfig apps/api/tsconfig.json --test tests/integration/*.test.ts",
+    "test:e2e": "playwright test",
+    "db:generate": "pnpm --filter @darb/database generate",
+    "db:migrate": "pnpm --filter @darb/database migrate",
+    "db:validate": "pnpm --filter @darb/database validate"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.0",
+    "@playwright/test": "^1.60.0",
+    "@types/node": "^24.0.0",
+    "eslint": "^9.39.0",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.20.0",
+    "turbo": "^2.8.0",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.54.0"
+  }
+}

@@ -1,0 +1,13 @@
+packages:
+  - apps/*
+  - packages/*
+overrides:
+  react: 19.3.0
+  react-dom: 19.3.0
+  '@prisma/config>effect': '3.22.1'
+onlyBuiltDependencies:
+  - '@prisma/client'
+  - '@prisma/engines'
+  - prisma
+  - esbuild
+  - sharp

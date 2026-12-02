@@ -1,0 +1,26 @@
+{
+  "name": "@darb/ui-web",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./styles.css": "./src/styles.css",
+    "./proxy": "./src/proxy.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@darb/shared": "workspace:*",
+    "qrcode": "^1.5.4",
+    "maplibre-gl": "6.20.0"
+  },
+  "peerDependencies": {
+    "react": "19.3.0"
+  },
+  "devDependencies": {
+    "@types/qrcode": "^1.5.5",
+    "@types/react": "^19.2.0",
+    "react": "19.3.0"
+  }
+}

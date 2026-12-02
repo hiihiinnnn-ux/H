@@ -1,0 +1,607 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["partialIndexes"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model account_challenges {
+  token_hash String   @id
+  account_id String   @db.Uuid
+  purpose    String
+  expires_at DateTime @db.Timestamptz(6)
+  accounts   accounts @relation(fields: [account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model accounts {
+  id                                          String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email                                       String                     @unique
+  phone                                       String?                    @unique
+  display_name                                String
+  password_hash                               String
+  email_verified_at                           DateTime?                  @db.Timestamptz(6)
+  phone_verified_at                           DateTime?                  @db.Timestamptz(6)
+  suspended_at                                DateTime?                  @db.Timestamptz(6)
+  mfa_secret                                  String?
+  mfa_counter                                 BigInt?
+  created_at                                  DateTime                   @default(now()) @db.Timestamptz(6)
+  account_challenges                          account_challenges[]
+  attendance_attendance_account_idToaccounts  attendance[]               @relation("attendance_account_idToaccounts")
+  attendance_attendance_recorded_byToaccounts attendance[]               @relation("attendance_recorded_byToaccounts")
+  audit_logs                                  audit_logs[]
+  boarding_records                            boarding_records[]
+  bookings                                    bookings[]
+  complaints                                  complaints[]
+  documents                                   documents[]
+  drivers                                     drivers[]
+  group_memberships                           group_memberships[]
+  group_message_reports                       group_message_reports[]
+  group_messages                              group_messages[]
+  incidents                                   incidents[]
+  notifications                               notifications[]
+  organization_invitations                    organization_invitations[]
+  organization_members                        organization_members[]
+  organizations                               organizations[]
+  platform_grants                             platform_grants[]
+  sessions                                    sessions[]
+  verification_requests                       verification_requests[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model attendance {
+  trip_id                                   String   @db.Uuid
+  account_id                                String   @db.Uuid
+  status                                    String
+  recorded_by                               String   @db.Uuid
+  recorded_at                               DateTime @default(now()) @db.Timestamptz(6)
+  accounts_attendance_account_idToaccounts  accounts @relation("attendance_account_idToaccounts", fields: [account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  accounts_attendance_recorded_byToaccounts accounts @relation("attendance_recorded_byToaccounts", fields: [recorded_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  trips                                     trips    @relation(fields: [trip_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([trip_id, account_id])
+}
+
+model audit_logs {
+  id          BigInt   @id @default(autoincrement())
+  actor_id    String   @db.Uuid
+  action      String
+  resource_id String?  @db.Uuid
+  reason      String?
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+  accounts    accounts @relation(fields: [actor_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model boarding_records {
+  ticket_id  String   @id @db.Uuid
+  driver_id  String   @db.Uuid
+  boarded_at DateTime @default(now()) @db.Timestamptz(6)
+  accounts   accounts @relation(fields: [driver_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  tickets    tickets  @relation(fields: [ticket_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This table contains exclusion constraints and requires additional setup for migrations. Visit https://pris.ly/d/exclusion-constraints for more info.
+model bookings {
+  id                                                        String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  account_id                                                String        @db.Uuid
+  trip_id                                                   String        @db.Uuid
+  route_id                                                  String        @db.Uuid
+  vehicle_id                                                String        @db.Uuid
+  seat_label                                                String
+  board_position                                            Int
+  drop_position                                             Int
+  idempotency_key                                           String
+  request_hash                                              String
+  status                                                    String        @default("held")
+  fare_iqd                                                  Int
+  expires_at                                                DateTime      @db.Timestamptz(6)
+  created_at                                                DateTime      @default(now()) @db.Timestamptz(6)
+  accounts                                                  accounts      @relation(fields: [account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  route_stops_bookings_route_id_board_positionToroute_stops route_stops   @relation("bookings_route_id_board_positionToroute_stops", fields: [route_id, board_position], references: [route_id, position], onDelete: NoAction, onUpdate: NoAction)
+  route_stops_bookings_route_id_drop_positionToroute_stops  route_stops   @relation("bookings_route_id_drop_positionToroute_stops", fields: [route_id, drop_position], references: [route_id, position], onDelete: NoAction, onUpdate: NoAction)
+  trips                                                     trips         @relation(fields: [trip_id, route_id, vehicle_id], references: [id, route_id, vehicle_id], onDelete: NoAction, onUpdate: NoAction)
+  seats                                                     seats         @relation(fields: [vehicle_id, seat_label], references: [vehicle_id, label], onDelete: NoAction, onUpdate: NoAction)
+  complaints                                                complaints[]
+  payments                                                  payments?
+  tickets                                                   tickets?
+  trip_ratings                                              trip_ratings?
+
+  @@unique([account_id, idempotency_key])
+  @@index([account_id, created_at(sort: Desc)], map: "bookings_account_idx")
+  @@index([account_id, expires_at], map: "bookings_active_account_idx", where: raw("(status = 'held'::text)"))
+  @@index([trip_id, expires_at], map: "bookings_expiration_idx", where: raw("(status = ANY (ARRAY['held'::text, 'payment_pending'::text]))"))
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model complaints {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  account_id String   @db.Uuid
+  booking_id String   @db.Uuid
+  body       String
+  status     String   @default("open")
+  response   String?
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  accounts   accounts @relation(fields: [account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  bookings   bookings @relation(fields: [booking_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model districts {
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  governorate_id String
+  name_ar        String
+  name_en        String
+  governorates   governorates @relation(fields: [governorate_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  stops          stops[]
+
+  @@unique([governorate_id, name_en])
+}
+
+model documents {
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id String        @db.Uuid
+  uploaded_by     String        @db.Uuid
+  object_key      String        @unique
+  source_name     String
+  content_type    String
+  expires_at      DateTime?     @db.Date
+  created_at      DateTime      @default(now()) @db.Timestamptz(6)
+  organizations   organizations @relation(fields: [organization_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  accounts        accounts      @relation(fields: [uploaded_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model drivers {
+  organization_id     String                @db.Uuid
+  account_id          String                @db.Uuid
+  verification_status String                @default("pending")
+  accounts            accounts              @relation(fields: [account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  organizations       organizations         @relation(fields: [organization_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  recurring_schedules recurring_schedules[]
+  trips               trips[]
+
+  @@id([organization_id, account_id])
+}
+
+model governorates {
+  id          String      @id
+  name_ar     String
+  name_en     String
+  source_uri  String
+  verified_at DateTime?   @db.Timestamptz(6)
+  districts   districts[]
+  stops       stops[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model group_memberships {
+  group_id         String           @db.Uuid
+  account_id       String           @db.Uuid
+  status           String
+  created_at       DateTime         @default(now()) @db.Timestamptz(6)
+  accounts         accounts         @relation(fields: [account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  transport_groups transport_groups @relation(fields: [group_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  subscriptions    subscriptions[]
+
+  @@id([group_id, account_id])
+  @@index([account_id, status], map: "group_memberships_account_idx")
+}
+
+model group_message_reports {
+  message_id     String         @db.Uuid
+  reporter_id    String         @db.Uuid
+  reason         String
+  created_at     DateTime       @default(now()) @db.Timestamptz(6)
+  group_messages group_messages @relation(fields: [message_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  accounts       accounts       @relation(fields: [reporter_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([message_id, reporter_id])
+}
+
+model group_messages {
+  id                    String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  group_id              String                  @db.Uuid
+  sender_id             String                  @db.Uuid
+  body                  String
+  hidden_at             DateTime?               @db.Timestamptz(6)
+  created_at            DateTime                @default(now()) @db.Timestamptz(6)
+  group_message_reports group_message_reports[]
+  transport_groups      transport_groups        @relation(fields: [group_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  accounts              accounts                @relation(fields: [sender_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([group_id, created_at(sort: Desc)], map: "group_messages_timeline_idx")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model incidents {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  trip_id     String   @db.Uuid
+  reported_by String   @db.Uuid
+  kind        String
+  body        String
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+  accounts    accounts @relation(fields: [reported_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  trips       trips    @relation(fields: [trip_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([trip_id, created_at(sort: Desc)], map: "incidents_trip_idx")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model location_updates {
+  trip_id     String    @db.Uuid
+  sample_id   String    @db.Uuid
+  session_id  String?   @db.Uuid
+  recorded_at DateTime  @db.Timestamptz(6)
+  received_at DateTime  @default(now()) @db.Timestamptz(6)
+  latitude    Float
+  longitude   Float
+  accuracy_m  Float
+  sessions    sessions? @relation(fields: [session_id], references: [id], onUpdate: NoAction)
+  trips       trips     @relation(fields: [trip_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([trip_id, sample_id])
+  @@index([trip_id, recorded_at(sort: Desc), sample_id(sort: Desc)], map: "location_updates_latest_idx")
+  @@index([received_at], map: "location_updates_retention_idx")
+}
+
+model notifications {
+  id              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  account_id      String            @db.Uuid
+  kind            String
+  trip_id         String?           @db.Uuid
+  created_at      DateTime          @default(now()) @db.Timestamptz(6)
+  read_at         DateTime?         @db.Timestamptz(6)
+  accounts        accounts          @relation(fields: [account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  trips           trips?            @relation(fields: [trip_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  push_deliveries push_deliveries[]
+
+  @@index([account_id, created_at(sort: Desc)], map: "notifications_account_idx")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model organization_invitations {
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id String        @db.Uuid
+  account_id      String        @db.Uuid
+  role            String
+  created_at      DateTime      @default(now()) @db.Timestamptz(6)
+  accepted_at     DateTime?     @db.Timestamptz(6)
+  accounts        accounts      @relation(fields: [account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  organizations   organizations @relation(fields: [organization_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([organization_id, account_id, role])
+  @@index([account_id], map: "organization_invitations_inbox_idx", where: raw("(accepted_at IS NULL)"))
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model organization_members {
+  organization_id String        @db.Uuid
+  account_id      String        @db.Uuid
+  role            String
+  accounts        accounts      @relation(fields: [account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  organizations   organizations @relation(fields: [organization_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([organization_id, account_id, role])
+  @@index([account_id], map: "organization_members_account_idx")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model organizations {
+  id                       String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  owner_id                 String                     @db.Uuid
+  name                     String
+  kind                     String
+  status                   String                     @default("pending")
+  created_at               DateTime                   @default(now()) @db.Timestamptz(6)
+  documents                documents[]
+  drivers                  drivers[]
+  organization_invitations organization_invitations[]
+  organization_members     organization_members[]
+  accounts                 accounts                   @relation(fields: [owner_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  routes                   routes[]
+  stops                    stops[]
+  vehicles                 vehicles[]
+  verification_requests    verification_requests?
+}
+
+model payment_events {
+  provider   String
+  event_id   String
+  payment_id String   @db.Uuid
+  event_type String
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  payments   payments @relation(fields: [payment_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([provider, event_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model payments {
+  id                 String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  booking_id         String?          @unique @db.Uuid
+  provider           String
+  provider_reference String?
+  amount_iqd         Int
+  status             String
+  created_at         DateTime         @default(now()) @db.Timestamptz(6)
+  payment_events     payment_events[]
+  bookings           bookings?        @relation(fields: [booking_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  refunds            refunds[]
+  subscriptions      subscriptions?
+
+  @@unique([provider, provider_reference])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model platform_grants {
+  account_id String   @db.Uuid
+  role       String
+  accounts   accounts @relation(fields: [account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([account_id, role])
+}
+
+model push_deliveries {
+  notification_id String        @db.Uuid
+  token           String
+  sent_at         DateTime      @default(now()) @db.Timestamptz(6)
+  notifications   notifications @relation(fields: [notification_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  push_devices    push_devices  @relation(fields: [token], references: [token], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([notification_id, token])
+}
+
+model push_devices {
+  token           String            @id
+  session_id      String            @db.Uuid
+  push_deliveries push_deliveries[]
+  sessions        sessions          @relation(fields: [session_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model rate_counters {
+  scope  String
+  bucket BigInt
+  hits   Int
+
+  @@id([scope, bucket])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model recurring_schedules {
+  id               String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id  String            @db.Uuid
+  route_id         String            @db.Uuid
+  vehicle_id       String            @db.Uuid
+  driver_id        String            @db.Uuid
+  group_id         String?           @db.Uuid
+  weekdays         Int[]             @db.SmallInt
+  departure_local  DateTime          @db.Time(6)
+  starts_on        DateTime          @db.Date
+  ends_on          DateTime          @db.Date
+  fare_iqd         Int
+  pay_on_board     Boolean           @default(false)
+  drivers          drivers           @relation(fields: [organization_id, driver_id], references: [organization_id, account_id], onDelete: NoAction, onUpdate: NoAction)
+  transport_groups transport_groups? @relation(fields: [organization_id, group_id], references: [organization_id, id], onDelete: NoAction, onUpdate: NoAction)
+  routes           routes            @relation(fields: [organization_id, route_id], references: [organization_id, id], onDelete: NoAction, onUpdate: NoAction)
+  vehicles         vehicles          @relation(fields: [organization_id, vehicle_id], references: [organization_id, id], onDelete: NoAction, onUpdate: NoAction)
+  trips            trips[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model refunds {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  payment_id String   @db.Uuid
+  amount_iqd Int
+  status     String
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  payments   payments @relation(fields: [payment_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model route_stops {
+  route_id                                               String     @db.Uuid
+  organization_id                                        String     @db.Uuid
+  position                                               Int
+  stop_id                                                String     @db.Uuid
+  offset_minutes                                         Int
+  bookings_bookings_route_id_board_positionToroute_stops bookings[] @relation("bookings_route_id_board_positionToroute_stops")
+  bookings_bookings_route_id_drop_positionToroute_stops  bookings[] @relation("bookings_route_id_drop_positionToroute_stops")
+  routes                                                 routes     @relation(fields: [organization_id, route_id], references: [organization_id, id], onDelete: NoAction, onUpdate: NoAction)
+  stops                                                  stops      @relation(fields: [organization_id, stop_id], references: [organization_id, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([route_id, position])
+  @@unique([route_id, stop_id])
+  @@index([stop_id, route_id], map: "route_stops_stop_idx")
+}
+
+model routes {
+  id                  String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id     String                @db.Uuid
+  name                String
+  recurring_schedules recurring_schedules[]
+  route_stops         route_stops[]
+  organizations       organizations         @relation(fields: [organization_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  transport_groups    transport_groups[]
+  trips               trips[]
+
+  @@unique([organization_id, id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model seats {
+  vehicle_id    String     @db.Uuid
+  label         String
+  row_number    Int
+  column_number Int
+  bookings      bookings[]
+  vehicles      vehicles   @relation(fields: [vehicle_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([vehicle_id, label])
+  @@unique([vehicle_id, row_number, column_number])
+}
+
+model sessions {
+  id               String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  account_id       String             @db.Uuid
+  token_hash       String             @unique
+  device_name      String
+  mfa_at           DateTime?          @db.Timestamptz(6)
+  expires_at       DateTime           @db.Timestamptz(6)
+  revoked_at       DateTime?          @db.Timestamptz(6)
+  created_at       DateTime           @default(now()) @db.Timestamptz(6)
+  location_updates location_updates[]
+  push_devices     push_devices[]
+  accounts         accounts           @relation(fields: [account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  socket_grants    socket_grants[]
+
+  @@index([account_id, expires_at], map: "sessions_account_idx")
+}
+
+model socket_grants {
+  token_hash String   @id
+  session_id String   @db.Uuid
+  trip_id    String   @db.Uuid
+  expires_at DateTime @db.Timestamptz(6)
+  sessions   sessions @relation(fields: [session_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  trips      trips    @relation(fields: [trip_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([expires_at], map: "socket_grants_expiry_idx")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model stops {
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id String        @db.Uuid
+  governorate_id  String?
+  district_id     String?       @db.Uuid
+  name_ar         String
+  name_en         String
+  kind            String        @default("stop")
+  latitude        Float?
+  longitude       Float?
+  route_stops     route_stops[]
+  districts       districts?    @relation(fields: [district_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  governorates    governorates? @relation(fields: [governorate_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  organizations   organizations @relation(fields: [organization_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([organization_id, id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This table contains exclusion constraints and requires additional setup for migrations. Visit https://pris.ly/d/exclusion-constraints for more info.
+model subscriptions {
+  id                String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  group_id          String            @db.Uuid
+  account_id        String            @db.Uuid
+  starts_at         DateTime          @db.Timestamptz(6)
+  ends_at           DateTime          @db.Timestamptz(6)
+  fare_iqd          Int
+  payment_id        String            @unique @db.Uuid
+  group_memberships group_memberships @relation(fields: [group_id, account_id], references: [group_id, account_id], onDelete: NoAction, onUpdate: NoAction)
+  payments          payments          @relation(fields: [payment_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model tickets {
+  id               String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  booking_id       String            @unique @db.Uuid
+  issued_at        DateTime          @default(now()) @db.Timestamptz(6)
+  revoked_at       DateTime?         @db.Timestamptz(6)
+  boarding_records boarding_records?
+  bookings         bookings          @relation(fields: [booking_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model transport_groups {
+  id                  String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id     String                @db.Uuid
+  route_id            String                @db.Uuid
+  name                String
+  kind                String
+  visibility          String
+  capacity            Int
+  period_days         Int
+  fare_iqd            Int
+  group_memberships   group_memberships[]
+  group_messages      group_messages[]
+  recurring_schedules recurring_schedules[]
+  routes              routes                @relation(fields: [organization_id, route_id], references: [organization_id, id], onDelete: NoAction, onUpdate: NoAction)
+  trips               trips[]
+
+  @@unique([organization_id, id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model trip_ratings {
+  booking_id String   @id @db.Uuid
+  score      Int      @db.SmallInt
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  bookings   bookings @relation(fields: [booking_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model trips {
+  id                    String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id       String               @db.Uuid
+  route_id              String               @db.Uuid
+  vehicle_id            String               @unique(map: "trips_active_vehicle_idx", where: raw("(status = 'active'::text)")) @db.Uuid
+  driver_id             String               @unique(map: "trips_active_driver_idx", where: raw("(status = 'active'::text)")) @db.Uuid
+  group_id              String?              @db.Uuid
+  recurring_schedule_id String?              @db.Uuid
+  departure_at          DateTime             @db.Timestamptz(6)
+  fare_iqd              Int
+  pay_on_board          Boolean              @default(false)
+  cancel_before_minutes Int                  @default(60)
+  status                String               @default("draft")
+  started_at            DateTime?            @db.Timestamptz(6)
+  ended_at              DateTime?            @db.Timestamptz(6)
+  attendance            attendance[]
+  bookings              bookings[]
+  incidents             incidents[]
+  location_updates      location_updates[]
+  notifications         notifications[]
+  socket_grants         socket_grants[]
+  drivers               drivers              @relation(fields: [organization_id, driver_id], references: [organization_id, account_id], onDelete: NoAction, onUpdate: NoAction)
+  transport_groups      transport_groups?    @relation(fields: [organization_id, group_id], references: [organization_id, id], onDelete: NoAction, onUpdate: NoAction)
+  routes                routes               @relation(fields: [organization_id, route_id], references: [organization_id, id], onDelete: NoAction, onUpdate: NoAction)
+  vehicles              vehicles             @relation(fields: [organization_id, vehicle_id], references: [organization_id, id], onDelete: NoAction, onUpdate: NoAction)
+  recurring_schedules   recurring_schedules? @relation(fields: [recurring_schedule_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([id, route_id, vehicle_id])
+  @@unique([recurring_schedule_id, departure_at])
+  @@index([departure_at, route_id], map: "trips_discovery_idx", where: raw("((status = 'published'::text) AND (group_id IS NULL))"))
+  @@index([driver_id, departure_at], map: "trips_driver_idx")
+  @@index([organization_id, departure_at], map: "trips_org_idx")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model vehicles {
+  id                  String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id     String                @db.Uuid
+  label               String
+  plate               String
+  verification_status String                @default("pending")
+  recurring_schedules recurring_schedules[]
+  seats               seats[]
+  trips               trips[]
+  organizations       organizations         @relation(fields: [organization_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([organization_id, id])
+  @@unique([organization_id, plate])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model verification_requests {
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id String        @unique(map: "verification_requests_open_idx", where: raw("(status = 'pending'::text)")) @db.Uuid
+  reviewer_id     String?       @db.Uuid
+  status          String        @default("pending")
+  reason          String?
+  created_at      DateTime      @default(now()) @db.Timestamptz(6)
+  reviewed_at     DateTime?     @db.Timestamptz(6)
+  organizations   organizations @relation(fields: [organization_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  accounts        accounts?     @relation(fields: [reviewer_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
