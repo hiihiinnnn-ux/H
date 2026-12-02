@@ -1,4 +1,6 @@
 FROM node:24-bookworm-slim AS runtime
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates openssl \
+    && rm -rf /var/lib/apt/lists/*
 RUN npm install --global pnpm@10.34.9
 WORKDIR /app
 COPY . .
