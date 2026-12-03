@@ -41,7 +41,8 @@ Keep DARB resources dedicated even when the owner uses the same provider account
 | `S3_ENDPOINT`, `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | API | Private document storage |
 | `RESEND_API_KEY`, `EMAIL_FROM` | API | Email verification and account recovery |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_VERIFY_SERVICE_SID` | API | Phone verification |
-| `EXPO_OWNER`, `EXPO_PROJECT_ID`, `EXPO_PUBLIC_API_URL` | Expo config and EAS | Owner and ID of the dedicated DARB EAS project, plus the approved public HTTPS DARB API ending in `/v1/` |
+| `EXPO_PUBLIC_API_URL` | Expo config and EAS | Set the approved public HTTPS DARB API ending in `/v1/` in the DARB project's production environment. |
+| `EXPO_OWNER`, `EXPO_PROJECT_ID` | Expo config and EAS | Optional assertions for the dedicated owner and project pinned in `apps/mobile/app.config.ts`. |
 | `DARB_ANDROID_PACKAGE` | Expo config and EAS | Optional identity assertion. If supplied, it must equal `com.darb.transport`. Both signed profiles pin this value. |
 | `GOOGLE_SERVICES_JSON`, `EXPO_PUSH_ACCESS_TOKEN` | EAS file env and worker | FCM app config and Expo push authorization |
 | `EXPO_TOKEN` | GitHub Android workflow | Protected EAS authentication secret |
@@ -68,7 +69,7 @@ After migrating the isolated local database, run `docker compose -f infrastructu
 
 ## Android
 
-Run these from `apps/mobile` on an authorized machine after authenticating to Expo and linking the project. Private GitHub repositories on Free can use this command-line path. Use the manual CI workflow only if the existing GitHub account already supports protected environments on private repositories. [GitHub environment eligibility](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments)
+Run these from `apps/mobile` on an authorized machine after authenticating to Expo and verifying the linked project with `npx eas-cli project:info`. Private GitHub repositories on Free can use this command-line path. Use the manual CI workflow only if the existing GitHub account already supports protected environments on private repositories. [DARB Expo project](https://expo.dev/accounts/hhnhhnii-uxs-team/projects/darb) · [GitHub environment eligibility](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments)
 
 ```bash
 npx eas-cli build --platform android --profile development

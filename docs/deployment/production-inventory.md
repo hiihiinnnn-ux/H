@@ -24,7 +24,8 @@ Frankfurt places database data outside Iraq. The Vercel CDN, CI runners and exte
 | `darb-migration-check` | Neon Free Frankfurt `fancy-cherry-56317538`. Prisma applied all four migrations. A separate query confirmed 19 governorates and four finished migrations. |
 | `darb-academic` | Neon Free Frankfurt `late-resonance-92053445`, database `darb_academic`. Verified reachable and empty. Academic migration and runtime credentials are pending release approval. |
 | `darb-web`, `darb-operator`, `darb-admin` | Three Vercel Hobby projects created with the corresponding app roots. Git binding, runtime variables and deployment are pending the API endpoint. |
-| API, worker, cloud Redis and Expo builds | No live hosted API, connected worker, cloud Redis, or signed Android build recorded. The worker and Redis use the local option. |
+| Expo `@hhnhhnii-uxs-team/darb` | Dedicated project `e8a823d1-f90d-41ad-aaab-5b9d94822e03`. Dashboard verified Free with 0 of 15 Android builds used in the December 2026 billing period. No signed build or DARB signing key is configured. [DARB Expo project](https://expo.dev/accounts/hhnhhnii-uxs-team/projects/darb) |
+| API, worker and cloud Redis | No live hosted API, connected worker or cloud Redis recorded. The worker and Redis use the dedicated local option. |
 
 Monthly infrastructure charges incurred by these DARB resources are **USD $0.00**.
 
@@ -33,5 +34,5 @@ Monthly infrastructure charges incurred by these DARB resources are **USD $0.00*
 - Confirm a Render workspace with no overage charges, no paid build pipeline, and sufficient shared free allowance. Do not change the billing or unrelated services in the currently connected workspace.
 - Keep the Vercel scope on Hobby and within non-commercial use. Set three exact service origins to their generated aliases and configure the same API endpoint.
 - Approve the verified migrations for the dedicated Neon Free academic database and provision restricted runtime roles. Keep the direct migration credential in a protected environment and verify restoration into an isolated target.
-- Authenticate to a dedicated DARB Expo Free project and verify build quota, the package eligibility for `com.darb.transport`, ownership of the dedicated signing key, and an Android target. Use the protected GitHub environment for CI builds only if the existing plan includes it. Publish a public APK link only after acceptance and artifact approval.
+- Use the linked DARB Expo Free project and recheck build quota before dispatch. Verify package eligibility for `com.darb.transport`, ownership of the dedicated signing key and the Android test device. Use the protected GitHub environment for CI builds only if the existing plan includes it. Publish a public APK link only after acceptance and artifact approval.
 - Reserve optional infrastructure upgrades for a future separately authorized phase. The service interfaces, schema, repository and app remain the same.
