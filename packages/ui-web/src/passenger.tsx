@@ -3,24 +3,31 @@
 import { useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import { baghdadDay, currency, dateTime, messages, queryString,
-  type Actor, type Booking, type Group, type Locale, type Location, type Place, type Seat, type Ticket, type Trip } from '@darb/shared';
+  type Actor, type BabilPilot, type Booking, type Group, type Locale, type Location, type Place, type Seat, type Ticket, type Trip } from '@darb/shared';
 import { Account } from './account';
-import { api, Empty, Field, form, Notice, pick, Shell, useActions, useActor, value } from './common';
+import { api, Empty, Field, form, Notice, pick, useActions, useActor, value } from './common';
+import { HomeSections, type Release } from './homepage';
 import { LocationMap } from './location-map';
+import { PassengerShell, type PassengerLinks } from './passenger-shell';
 
-export function Passenger({ locale, view }: { locale: Locale; view: string[] }) {
+export function Passenger({ locale, view, links, release }: {
+  locale: Locale; view: string[]; links: PassengerLinks; release: Release | null;
+}) {
   const { actor, setActor } = useActor();
   const t = messages[locale];
-  return <Shell locale={locale} view={view}>
-    {view[0] === 'profile' ? <><Account locale={locale} actor={actor} onActor={setActor} />{actor && <Inbox locale={locale} />}</>
-      : view[0] === 'groups' ? <TransportGroups locale={locale} actor={actor} />
+  const mode = view[1] === 'register' || view[1] === 'recover' ? view[1] : 'login';
+  return <PassengerShell locale={locale} view={view} links={links} actor={actor} onActor={setActor}>
+    {view[0] === 'profile' ? <div id="settings" className="passenger-account"><Account key={mode} locale={locale} actor={actor} onActor={setActor} initialMode={mode} />{actor && <Inbox locale={locale} />}</div>
+      : view[0] === 'groups' ? <TransportGroups locale={locale} actor={actor} mine={view[1] === 'mine'} />
       : view[0] === 'trips' || view[0] === 'tickets' ? <Bookings locale={locale} actor={actor} ticketsOnly={view[0] === 'tickets'} />
-      : view.length === 0 ? <Search locale={locale} actor={actor} />
+      : view.length === 0 ? <Search locale={locale} actor={actor} links={links} release={release} />
       : <Empty>{t.failed}</Empty>}
-  </Shell>;
+  </PassengerShell>;
 }
 
-function Search({ locale, actor }: { locale: Locale; actor?: Actor | null }) {
+function Search({ locale, actor, links, release }: {
+  locale: Locale; actor?: Actor | null; links: PassengerLinks; release: Release | null;
+}) {
   const t = messages[locale];
   const a = useActions(locale);
   const [places, setPlaces] = useState<Place[]>();
@@ -29,47 +36,115 @@ function Search({ locale, actor }: { locale: Locale; actor?: Actor | null }) {
   const [direction, setDirection] = useState('departure');
   const [activeTrip, setActiveTrip] = useState<Trip>();
   const [today, setToday] = useState('');
-  useEffect(() => { setToday(baghdadDay()); void a.run(async () => setPlaces(await api('stops'))); }, []); // Load catalog on entry.
+  const [day, setDay] = useState('');
+  const [pilot, setPilot] = useState<BabilPilot | null>(null);
+  const results = useRef<HTMLHeadingElement>(null);
+  const [endpoints, setEndpoints] = useState({ from: '', to: '' });
+  const [stopFilter, setStopFilter] = useState('');
+  const loadPlaces = () => a.run(async () => setPlaces(await api('stops')));
+  useEffect(() => { const current = baghdadDay(); setToday(current); setDay(current); }, []);
+  useEffect(() => {
+    if (actor === undefined) return;
+    let active = true;
+    setPilot(null);
+    setEndpoints({ from: '', to: '' });
+    setPlaces(undefined);
+    setTripList(undefined);
+    setActiveTrip(undefined);
+    setSearch(undefined);
+    void a.run(async () => {
+      const catalog = await api<Place[]>('stops');
+      if (active) setPlaces(catalog);
+    });
+    if (actor) void api<{ pilot: BabilPilot | null }>('trips/academic-babil').then(result => {
+      if (active) setPilot(result.pilot);
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [actor?.id, actor === undefined]);
   const load = (input: NonNullable<typeof search>, sort: string) => a.run(async () => {
     setActiveTrip(undefined);
     setTripList(await api(`trips?${queryString({ ...input, sort })}`));
   });
-  const option = (place: Place) => <option key={place.id} value={place.id}>{locale === 'ar' ? place.name_ar : place.name_en}</option>;
+  const name = (place: Place) => locale === 'ar' ? place.name_ar : place.name_en;
+  const options = (selected: string) => {
+    const filtered = places?.filter(place => place.id === selected ||
+      [place.name_ar, place.name_en, place.governorate_ar, place.governorate_en].join(' ').toLocaleLowerCase().includes(stopFilter.trim().toLocaleLowerCase()));
+    const grouped = new Map<string, Place[]>();
+    for (const place of filtered ?? []) {
+      const governorate = (locale === 'ar' ? place.governorate_ar : place.governorate_en) ?? '';
+      const stops = grouped.get(governorate);
+      if (stops) stops.push(place);
+      else grouped.set(governorate, [place]);
+    }
+    return [...grouped].map(([governorate, stops]) => {
+      const entries = stops.map(place => <option key={place.id} value={place.id}>{name(place)}</option>);
+      return governorate ? <optgroup key={governorate} label={governorate}>{entries}</optgroup> : entries;
+    });
+  };
   return <>
-    <section className="hero"><h1>{t.where}</h1>
-      <p>{pick(locale, 'اختار محطاتك وتاريخ السفر حتى تشوف رحلات الباص المتوفرة.', 'Choose your stops and date to find available buses.')}</p>
+    <section className="hero passenger-hero"><div className="hero-copy"><h1>{t.where}</h1>
+      <p>{pick(locale, 'اختار محطاتك وتاريخ السفر حتى تشوف رحلات الباص المتوفرة.', 'Find your bus, choose your seat and keep your ticket with you.')}</p></div>
     </section>
-    <section className="search-panel" aria-label={t.search}>
+    <section className="search-panel passenger-search" id="trip-search" aria-label={t.search}>
       <form onSubmit={event => {
         const data = form(event);
         const input = { from: value(data,'from'), to: value(data,'to'), date: value(data,'date') };
         setSearch(input); void load(input, direction);
       }}>
-        <Field label={t.from}><select name="from" required defaultValue=""><option value="">{t.select}</option>{places?.map(option)}</select></Field>
-        <Field label={t.to}><select name="to" required defaultValue=""><option value="">{t.select}</option>{places?.map(option)}</select></Field>
-        <Field label={t.date}><input key={today} type="date" name="date" required min={today || undefined} defaultValue={today} /></Field>
-        <button disabled={a.busy || !places?.length}>{t.search}</button>
+        <Field label={t.from}><select name="from" required disabled={!places?.length} value={endpoints.from} onChange={event => {
+          const from = event.currentTarget.value;
+          setEndpoints(current => ({ ...current, from }));
+        }}><option value="">{t.select}</option>{options(endpoints.from)}</select></Field>
+        <button className="quiet swap-stops" type="button" aria-label={pick(locale, 'بدّل المحطات', 'Swap stops')} disabled={!endpoints.from && !endpoints.to} onClick={() => setEndpoints(current => ({ from: current.to, to: current.from }))}>
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M3 8h17l-4-4M21 16H4l4 4" /></svg>
+        </button>
+        <Field label={t.to}><select name="to" required disabled={!places?.length} value={endpoints.to} onChange={event => {
+          const to = event.currentTarget.value;
+          setEndpoints(current => ({ ...current, to }));
+        }}><option value="">{t.select}</option>{options(endpoints.to)}</select></Field>
+        <Field label={t.date}><input type="date" name="date" required min={today || undefined} value={day} onChange={event => setDay(event.target.value)} /></Field>
+        <button disabled={a.busy || !places?.length || (!!endpoints.from && endpoints.from === endpoints.to)}>{t.search}</button>
+        {!!places?.length && <details className="stop-filter"><summary>{pick(locale, 'ابحث عن محطة أو محافظة', 'Find a stop or governorate')}</summary>
+          <Field label={pick(locale, 'المحطة أو المحافظة', 'Stop or governorate')}><input type="search" value={stopFilter} onChange={event => setStopFilter(event.target.value)} /></Field>
+        </details>}
       </form>
     </section>
-    <section className="section"><div className="heading"><h2>{t.results}</h2>
+    <section className="section trip-results"><div className="heading"><h2 ref={results} tabIndex={-1}>{t.results}</h2>
       {!!tripList?.length && <select aria-label={pick(locale,'ترتيب الرحلات','Sort trips')} value={direction} onChange={event => {
         setDirection(event.target.value); if (search) void load(search, event.target.value);
       }}><option value="departure">{t.soonest}</option><option value="fare">{t.price}</option></select>}
     </div>
       <Notice {...a} locale={locale} />
+      {a.error && <button className="quiet" onClick={() => search ? void load(search, direction) : void loadPlaces()}>{t.retry}</button>}
       {places?.length === 0 && <Empty>{t.emptyStops}</Empty>}
       {!tripList && !!places?.length && <Empty>{pick(locale,'حدد محطاتك فوق حتى تشوف الرحلات.','Select your stops above to see available trips.')}</Empty>}
       {tripList?.length === 0 && <Empty>{t.emptyTrips}</Empty>}
       <div className="cards">{tripList?.map(trip => <article className="card trip" key={trip.id}>
-        <div><h3>{trip.operator}</h3><p className="muted">{trip.route} · {trip.vehicle}</p></div>
+        <div><h3>{trip.operator}</h3><p className="muted">{trip.route} · {trip.vehicle}</p>
+          {search && <p>{places?.filter(place => place.id === search.from).map(name)} · {places?.filter(place => place.id === search.to).map(name)}</p>}</div>
         <div className="trip-times"><div><strong>{t.departure}</strong><time dateTime={trip.departure_at}>{dateTime(trip.departure_at,locale)}</time></div>
           <span aria-hidden="true" /><div><strong>{pick(locale,'الوصول','Arrival')}</strong><time dateTime={trip.arrival_at}>{dateTime(trip.arrival_at,locale)}</time></div></div>
-        <div className="actions"><span className="fare">{currency(trip.fare_iqd,locale)}</span>
+        <div className="trip-fare"><span className="fare">{currency(trip.fare_iqd,locale)}</span>
+          <small>{trip.available} {pick(locale, 'مقعد متوفر', 'seats available')}</small>
           <button disabled={!trip.available} onClick={() => setActiveTrip(trip)}>{trip.available ? t.seats : pick(locale,'ممتلئة','Sold out')}</button></div>
       </article>)}</div>
       {activeTrip && search && <SeatSelection key={activeTrip.id} locale={locale} actor={actor} trip={activeTrip}
         from={search.from} to={search.to} close={() => setActiveTrip(undefined)} />}
     </section>
+    <HomeSections locale={locale} links={links} release={release} authenticated={!!actor} pilot={actor && pilot &&
+      <section className="home-section home-owner" aria-labelledby="babil-pilot">
+        <div><p>{pick(locale, 'تجربة أكاديمية · بابل', 'Academic test · Babil')}</p>
+          <h2 id="babil-pilot">{pick(locale, 'خط جامعة بابل', 'University of Babylon Transport Line')}</h2>
+          <p>{name(pilot.origin)} · {name(pilot.destination)}</p>
+          <p><time dateTime={pilot.departure_at}>{dateTime(pilot.departure_at, locale)}</time> · {currency(pilot.fare_iqd, locale)} · {t.payOnBoard}</p>
+        </div>
+        <button disabled={a.busy} onClick={() => {
+          const input = { from: pilot.origin.id, to: pilot.destination.id, date: pilot.day };
+          setEndpoints({ from: input.from, to: input.to }); setDay(input.date); setSearch(input);
+          void load(input, direction);
+          results.current?.focus();
+        }}>{pick(locale, 'شوف الرحلة التجريبية', 'Find the academic trip')}</button>
+      </section>} />
   </>;
 }
 
@@ -82,7 +157,13 @@ function SeatSelection({ locale, actor, trip, from, to, close }: {
   const [selected, setSelected] = useState('');
   const [booking, setBooking] = useState<Booking>();
   const keys = useRef(new Map<string,string>());
-  const load = async () => setSeats(await api(`trips/${trip.id}/seats?${queryString({ from,to })}`));
+  const columns = Math.max(1, ...seats.map(seat => seat.column_number));
+  const aisle = columns >= 4 && columns <= 8 ? Math.floor(columns / 2) : columns;
+  const load = async () => {
+    const inventory = await api<Seat[]>(`trips/${trip.id}/seats?${queryString({ from,to })}`);
+    setSeats(inventory);
+    setSelected(current => inventory.some(seat => seat.label === current && seat.available) ? current : '');
+  };
   useEffect(() => { void a.run(load); }, []); // Load the selected trip's inventory.
   return <article className="card" aria-label={t.seats}><div className="heading"><h2>{t.seats}</h2>
     <button className="quiet" onClick={close}>{t.close}</button></div><Notice {...a} locale={locale} />
@@ -96,12 +177,18 @@ function SeatSelection({ locale, actor, trip, from, to, close }: {
           })}>{t.cancel}</button>
         </div>
       </> : <>
-        <div className="seat-grid" style={{ gridTemplateColumns: `repeat(${Math.max(1,...seats.map(seat => seat.column_number))}, minmax(0,1fr))` }}>
+        <div className="bus-layout"><div className="bus-interior"><div className="bus-front">{t.driver}</div>
+        <div className="seat-grid" style={{ gridTemplateColumns: `repeat(${aisle}, minmax(2.6rem,1fr))${aisle < columns ? ` .7rem repeat(${columns - aisle}, minmax(2.6rem,1fr))` : ''}` }}>
           {seats.map(seat => <button key={seat.label} type="button" className={selected === seat.label ? 'selected' : 'quiet'}
             aria-label={`${t.seat} ${seat.label}`} aria-pressed={selected === seat.label}
-            style={{ gridRow: seat.row_number, gridColumn: seat.column_number }}
-            disabled={!seat.available} onClick={() => setSelected(seat.label)}>{seat.label}</button>)}
-        </div>
+            style={{ gridRow: seat.row_number, gridColumn: seat.column_number + Number(seat.column_number > aisle) }}
+            disabled={!seat.available} onClick={() => setSelected(selected === seat.label ? '' : seat.label)}>{seat.label}</button>)}
+        </div></div><div><ul className="bus-legend">
+          <li><span />{pick(locale, 'متوفر', 'Available')}</li><li><span className="selected" />{pick(locale, 'اختيارك', 'Selected')}</li>
+          <li><span className="unavailable" />{pick(locale, 'محجوز أو غير متاح', 'Reserved or unavailable')}</li>
+        </ul><p><strong>{currency(trip.fare_iqd, locale)}</strong> · {t.payOnBoard}</p>
+        {selected && <p>{t.seat} <bdi>{selected}</bdi></p>}
+        {actor && <p>{actor.displayName}</p>}
         {actor ? <div className="actions"><button disabled={!selected || a.busy} onClick={() => void a.run(async () => {
           let key = keys.current.get(selected);
           if (!key) { key = crypto.randomUUID(); keys.current.set(selected,key); }
@@ -109,6 +196,7 @@ function SeatSelection({ locale, actor, trip, from, to, close }: {
           catch (error) { await load().catch(() => undefined); throw error; }
         })}>{t.hold}</button><button className="quiet" onClick={() => void a.run(load)}>{t.refresh}</button></div>
           : <a className="button" href={`/${locale}/profile`}>{t.signIn}</a>}
+        </div></div>
       </>}
   </article>;
 }
@@ -177,8 +265,17 @@ function Bookings({ locale, actor, ticketsOnly }: { locale: Locale; actor?: Acto
         {item.status === 'held' && <button onClick={() => void a.run(async () => { await api(`bookings/${item.id}/confirm`,'POST'); await load(); })}>{t.confirm}</button>}
         {['confirmed','boarded'].includes(item.status) && <button className="quiet" onClick={() => setTracking(tracking === item.id ? '' : item.id)}>{t.track}</button>}
       </div>
-      {ticket?.item.id === item.id && <div className="panel ticket">
-        <h3>{t.ticketReady}</h3><p>{ticket.item.passenger} · {t.receipt} <bdi>{ticket.item.id}</bdi></p>
+      {ticket?.item.id === item.id && <div className="panel ticket boarding-pass">
+        <div><h3>درب · DARB</h3><dl>
+          <dt>{t.name}</dt><dd>{ticket.item.passenger}</dd>
+          <dt>{t.from}</dt><dd>{locale === 'ar' ? ticket.item.board_ar : ticket.item.board_en}</dd>
+          <dt>{t.to}</dt><dd>{locale === 'ar' ? ticket.item.drop_ar : ticket.item.drop_en}</dd>
+          <dt>{t.departure}</dt><dd>{dateTime(ticket.item.departure_at,locale)}</dd>
+          <dt>{t.seat}</dt><dd><bdi>{ticket.item.seat_label}</bdi></dd>
+          <dt>{t.operator}</dt><dd>{ticket.item.operator}</dd>
+          <dt>{pick(locale, 'حالة التذكرة', 'Ticket status')}</dt><dd>{t[ticket.item.status]}</dd>
+          <dt>{t.receipt}</dt><dd><bdi>{ticket.item.id}</bdi></dd>
+        </dl></div>
         <img src={ticket.image} width="240" height="240" alt={pick(locale,'رمز التذكرة','Ticket QR code')} />
       </div>}
       {tracking === item.id && <TrackingPanel locale={locale} id={item.trip_id} />}
@@ -197,23 +294,27 @@ type GroupDetail = {
   subscriptions: { id: string; starts_at: string; ends_at: string; fare_iqd: number }[];
   messages: { id: string; display_name: string; body: string; created_at: string }[]; stops: Place[];
 };
-function TransportGroups({ locale, actor }: { locale: Locale; actor?: Actor | null }) {
+function TransportGroups({ locale, actor, mine }: { locale: Locale; actor?: Actor | null; mine: boolean }) {
   const t = messages[locale]; const a = useActions(locale);
   const [groups, setGroups] = useState<Group[]>();
   const [open, setOpen] = useState<{ id: string; details: GroupDetail }>();
   const [track, setTrack] = useState('');
-  const load = async () => setGroups(await api('groups'));
+  const load = async () => {
+    const discovered = await api<Group[]>('groups');
+    setGroups(mine ? discovered.filter(group => group.membership && group.membership !== 'removed') : discovered);
+  };
   const detail = async (id: string) => setOpen({ id, details: await api(`groups/${id}`) });
   useEffect(() => { void a.run(load); }, [actor]);
-  return <section className="section"><h1>{t.groups}</h1><Notice {...a} locale={locale} />
+  return <section className="section"><h1>{mine ? pick(locale,'كروباتي','My groups') : t.groups}</h1><Notice {...a} locale={locale} />
+    {mine && actor === null && <a className="button" href={`/${locale}/profile`}>{t.signIn}</a>}
     {groups?.length === 0 && <Empty>{t.noGroups}</Empty>}
-    {groups?.map(group => <article key={group.id} className="card">
+    {groups?.map(group => <article key={group.id} id={`group-${group.id}`} className="card home-group">
       <h2>{group.name}</h2><p>{group.operator} · {currency(group.fare_iqd,locale)} / {group.period_days} {pick(locale,'يوم','days')}</p>
       <div className="actions">{group.membership === 'active' ? <button onClick={() => void a.run(() => detail(group.id))}>{t.share}</button>
         : group.membership === 'requested' ? <strong>{pick(locale,'بانتظار موافقة المشغّل','Waiting for operator approval')}</strong>
         : actor ? <button onClick={() => void a.run(async () => { await api(`groups/${group.id}/join`,'POST'); await load(); })}>{t.join}</button>
         : <a className="button" href={`/${locale}/profile`}>{t.signIn}</a>}</div>
-      {open?.id === group.id && <div className="card">
+      {actor && open?.id === group.id && <div className="card">
         <p>{open.details.stops.map(stop => locale === 'ar' ? stop.name_ar : stop.name_en).join(' · ')}</p>
         <h3>{pick(locale,'الاشتراكات','Subscriptions')}</h3>
         {open.details.subscriptions.length ? <ul>{open.details.subscriptions.map(s => <li key={s.id}>{dateTime(s.starts_at,locale)} · {dateTime(s.ends_at,locale)} · {currency(s.fare_iqd,locale)}</li>)}</ul>

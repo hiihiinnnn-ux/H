@@ -66,7 +66,8 @@ export type Actor = {
   emailVerified: boolean; phoneVerified: boolean; mfa: boolean; roles: PlatformRole[];
 };
 export type Credentials = { token: string; actor: Actor; expiresAt: string };
-export type Place = { id: string; name_ar: string; name_en: string };
+export type Place = { id: string; name_ar: string; name_en: string; governorate_ar?: string | null; governorate_en?: string | null };
+export type BabilPilot = { id: string; day: string; departure_at: string; fare_iqd: number; origin: Place; destination: Place };
 export type Trip = {
   id: string; operator: string; vehicle: string; route: string; departure_at: string; arrival_at: string;
   fare_iqd: number; pay_on_board: boolean; available: number;

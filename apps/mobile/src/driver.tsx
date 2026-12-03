@@ -25,7 +25,10 @@ export function Driver() {
   const [orgs,setOrgs]=useState<Org[]>();const [expiry,setExpiry]=useState('');const [moving,setMoving]=useState(false);
   const cameraRef=useRef<CameraView>(null);const scanned=useRef(false);
   const load=async()=>setItems(await api('driver/trips'));
-  const open=async(value:DriverTrip)=>{setTrip(value);setDetail(await api(`driver/trips/${value.id}`));};
+  const open=async(value:DriverTrip)=>{
+    const next=await api<Detail>(`driver/trips/${value.id}`);
+    setDetail(next);setTrip(value);
+  };
   useEffect(()=>{void a.run(load);},[]);
   useEffect(() => {
     if (trip?.status !== 'active') { setShare(undefined); return; }
@@ -65,7 +68,7 @@ export function Driver() {
     await api(`operator/organizations/${org.id}/documents`,'POST',{name,data:await file.base64(),expiresOn:expiry||undefined});
     setCamera(undefined);
   };
-  return <Screen title={t.driver}><Notice {...a} />
+  return <Screen title={t.driver} refresh={()=>void a.run(load)} refreshing={a.busy && !trip}><Notice {...a} />
     <Copy muted>{say('استخدم أدوات الرحلة والتذاكر فقط عندما يكون الباص متوقفاً بأمان.','Use trip and ticket controls only while the bus is safely parked.')}</Copy>
     <Button quiet title={t.refresh} press={()=>void a.run(load)} />
     {items?.length===0&&<Copy>{say('ماكو رحلات مخصصة إلك.','No assigned trips.')}</Copy>}
@@ -77,6 +80,7 @@ export function Driver() {
         await api(`driver/trips/${trip.id}/start`,'POST');setTrip({...trip,status:'active'});await load();
       })} />}
       {trip.status==='active'&&<>
+        {!share && <Copy muted>{say('مشاركة الموقع متوقفة','Location sharing is off')}</Copy>}
         <Button title={say('شارك موقع الرحلة','Share trip location')} disabled={!parked||a.busy||share==='background'||share==='foreground'}
           press={()=>void a.run(()=>sharing(trip.id))} />
         {share&&<Copy>{share==='background'?say('مشاركة الموقع مفعّلة في الخلفية.','Background location sharing is on.')
@@ -95,6 +99,7 @@ export function Driver() {
       </>}
       {detail?.stops.map(stop=><Copy key={stop.offset_minutes}>{rtl?stop.name_ar:stop.name_en} · {stop.offset_minutes} {say('د','min')}</Copy>)}
       {parked&&!moving&&<><Copy heading>{say('قائمة الركاب','Passenger manifest')}</Copy>
+        {detail && <Copy muted>{say('صعد للباص','Boarded')} {detail.manifest.filter(item=>item.status==='boarded').length} / {detail.manifest.length}</Copy>}
         {detail?.manifest.map(item=><Card key={item.id}><Copy>{item.display_name} {item.seat_label?' · '+item.seat_label:''}</Copy>
           {item.status&&<Copy>{item.status==='boarded'?t.boarded:item.status==='confirmed'?t.confirmed:say('غياب مسجل','Absence recorded')}</Copy>}
           {trip.group_id&&trip.status==='active'&&item.status!=='boarded'&&<Button quiet title={say('تأكيد الصعود','Confirm boarding')} press={()=>void a.run(async()=>{

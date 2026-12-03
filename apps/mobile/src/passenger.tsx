@@ -1,51 +1,81 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { View } from 'react-native';
+import { Platform, Text, View } from 'react-native';
+import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import * as Crypto from 'expo-crypto';
 import QRCode from 'react-native-qrcode-svg';
-import { ApiError, baghdadDay, queryString, uuid, type Booking, type Group, type Location, type Place, type Seat, type Ticket, type Trip } from '@darb/shared';
+import { ApiError, baghdadDay, queryString, uuid, type BabilPilot, type Booking, type Group, type Location, type Place, type Seat, type Ticket, type Trip } from '@darb/shared';
 import { api, removeSavedTicket, savedTickets, saveTicket, useSession } from './session';
 import { mayUseOfflineTicket, reconcileSavedTicket } from './ticket-sync';
-import { Button, Card, Copy, Input, Notice, Screen, useRun, useUi } from './ui';
+import { Button, Card, Copy, Input, Notice, Screen, Sheet, useRun, useUi } from './ui';
 
 export function Home() {
   const {t,rtl,date,money,say}=useUi();const a=useRun();const router=useRouter();const {actor}=useSession();
   const [places,setPlaces]=useState<Place[]>();const [picker,setPicker]=useState<'from'|'to'>();
   const [filter,setFilter]=useState('');const [from,setFrom]=useState<Place>();const [to,setTo]=useState<Place>();
   const [day,setDay]=useState(baghdadDay);const [trips,setTrips]=useState<Trip[]>();
+  const [pilot,setPilot]=useState<BabilPilot|null>(null);
   const [chosen,setChosen]=useState<Trip>();const [seats,setSeats]=useState<Seat[]>([]);
   const [selected,setSelected]=useState('');const [holding,setHolding]=useState<Booking>();
   const [sort,setSort]=useState('departure');const keys=useRef(new Map<string,string>());
   const name=(place:Place)=>rtl?place.name_ar:place.name_en;
   const load=async()=>setPlaces(await api('stops'));
-  useEffect(()=>{void a.run(load);},[]);
+  useEffect(()=>{
+    let active=true;
+    setFrom(undefined);setTo(undefined);setTrips(undefined);setChosen(undefined);setHolding(undefined);setPilot(null);setPlaces(undefined);
+    void a.run(async()=>{const result=await api<Place[]>('stops');if(active)setPlaces(result);});
+    if(actor)void api<{pilot:BabilPilot|null}>('trips/academic-babil').then(result=>{if(active)setPilot(result.pilot);}).catch(()=>undefined);
+    return()=>{active=false;};
+  },[actor?.id]);
+  const find=async(origin:Place,destination:Place,date:string)=>{
+    setChosen(undefined);
+    setTrips(await api(`trips?${queryString({from:origin.id,to:destination.id,date,sort})}`));
+  };
+  const chooseDate=()=>DateTimePickerAndroid.open({
+    value:new Date(`${day}T12:00:00`),minimumDate:new Date(`${baghdadDay()}T00:00:00`),mode:'date',
+    onValueChange:(_,selectedDate)=>{
+      const [month, date]=[selectedDate.getMonth()+1,selectedDate.getDate()].map(num=>String(num).padStart(2,'0'));
+      setDay(`${selectedDate.getFullYear()}-${month}-${date}`);
+    },
+  });
   const choose=async(trip:Trip)=>{
     if(!from||!to)return;
     setSeats(await api(`trips/${trip.id}/seats?${queryString({from:from.id,to:to.id})}`));
     setChosen(trip);setSelected('');setHolding(undefined);
   };
-  return <Screen title={t.where}>
+  return <Screen title={t.where} refresh={()=>void a.run(load)} refreshing={a.busy && !chosen}>
+    <View style={{backgroundColor:'#202124',padding:19,borderRadius:15,borderStartWidth:4,borderStartColor:'#D62839',gap:4}}>
+      <Text style={{color:'#fff',fontSize:25,fontWeight:'800',textAlign:rtl?'right':'left'}}>{say('درب','DARB')}</Text>
+      <Text style={{color:'#e8e6e8',fontSize:15,textAlign:rtl?'right':'left'}}>{say('رحلات الباص في العراق','Bus travel in Iraq')}</Text>
+    </View>
     <Card><Copy muted>{say('اختار محطاتك وتاريخ السفر.','Choose your stops and travel date.')}</Copy>
       <Button quiet title={from?name(from):t.from} press={()=>{setFilter('');setPicker(picker==='from'?undefined:'from');}} />
       <Button quiet title={to?name(to):t.to} press={()=>{setFilter('');setPicker(picker==='to'?undefined:'to');}} />
-      {picker&&<><Input label={t.select} value={filter} onChangeText={setFilter} />
+      {(from || to) && <Button quiet title={say('بدّل المحطات','Swap stops')} press={()=>{setFrom(to);setTo(from);setTrips(undefined);setChosen(undefined);}} />}
+      {picker&&<Sheet title={picker==='from'?t.from:t.to} close={()=>setPicker(undefined)}><Input label={t.select} value={filter} onChangeText={setFilter} />
         {places?.filter(place=>place.id!==(picker==='from'?to?.id:from?.id)&&name(place).toLowerCase().includes(filter.toLowerCase())).slice(0,30)
           .map(place=><Button key={place.id} quiet title={name(place)} press={()=>{
             if(picker==='from')setFrom(place);else setTo(place);setPicker(undefined);setTrips(undefined);setChosen(undefined);
-          }} />)}</>}
-      <Input label={`${t.date} (YYYY-MM-DD)`} value={day} onChangeText={setDay} autoCorrect={false} />
+          }} />)}</Sheet>}
+      {Platform.OS==='android' ? <Button quiet title={`${t.date} · ${day}`} press={chooseDate} />
+        : <Input label={`${t.date} (YYYY-MM-DD)`} value={day} onChangeText={setDay} autoCorrect={false} />}
       <Button quiet title={sort==='departure'?t.soonest:t.price} press={()=>setSort(sort==='departure'?'fare':'departure')} />
-      <Button title={t.search} disabled={!from||!to||a.busy} press={()=>void a.run(async()=>{
-        setChosen(undefined);setTrips(await api(`trips?${queryString({from:from!.id,to:to!.id,date:day,sort})}`));
-      })} />
+      <Button title={t.search} disabled={!from||!to||a.busy} press={()=>{if(from&&to)void a.run(()=>find(from,to,day));}} />
     </Card>
+    {pilot && <Card><Copy muted>{say('تجربة أكاديمية · بابل','Academic test · Babil')}</Copy>
+      <Copy heading>{say('خط جامعة بابل','University of Babylon Transport Line')}</Copy>
+      <Copy>{name(pilot.origin)} · {name(pilot.destination)}</Copy><Copy>{date(pilot.departure_at)} · {money(pilot.fare_iqd)}</Copy>
+      <Button title={say('شوف الرحلة التجريبية','Find the academic trip')} disabled={a.busy} press={()=>{
+        setFrom(pilot.origin);setTo(pilot.destination);setDay(pilot.day);void a.run(()=>find(pilot.origin,pilot.destination,pilot.day));
+      }} />
+    </Card>}
     <Notice {...a} />
     {places?.length===0&&<Copy>{t.emptyStops}</Copy>}
     {a.error && !places && <Button quiet title={t.retry} press={()=>void a.run(load)} />}
     {trips?.length===0&&<Copy>{t.emptyTrips}</Copy>}
     {trips?.map(trip=><Card key={trip.id}><Copy heading>{trip.operator}</Copy>
       <Copy>{trip.route} · {trip.vehicle}</Copy><Copy>{date(trip.departure_at)} → {date(trip.arrival_at)}</Copy>
-      <Copy>{money(trip.fare_iqd)}</Copy><Button title={t.seats} disabled={!trip.available} press={()=>void a.run(()=>choose(trip))} />
+      <Copy>{money(trip.fare_iqd)} · {trip.available} {say('مقعد متوفر','seats available')}</Copy><Button title={t.seats} disabled={!trip.available} press={()=>void a.run(()=>choose(trip))} />
       {chosen?.id===trip.id && <Card>
         {holding?.status==='held'?<>
           <Copy>{t.holdUntil} {date(holding.expires_at)}</Copy><Copy>{t.payOnBoard}</Copy>
@@ -57,9 +87,10 @@ export function Home() {
             await api(`bookings/${holding.id}/cancel`,'POST');keys.current.delete(`${trip.id}:${from?.id}:${to?.id}:${selected}`);await choose(trip);
           })} />
         </>:<>
-          {[...new Set(seats.map(seat=>seat.row_number))].map(row=><View key={row} style={{flexDirection:'row',gap:5,flexWrap:'wrap'}}>
+          <Copy muted>{t.driver}</Copy>
+          {[...new Set(seats.map(seat=>seat.row_number))].map(row=><View key={row} style={{flexDirection:'row',direction:'ltr',gap:5,flexWrap:'wrap'}}>
             {seats.filter(seat=>seat.row_number===row).map(seat=><Button key={seat.label} title={seat.label} quiet selected={selected===seat.label}
-              disabled={!seat.available} press={()=>setSelected(seat.label)} />)}
+              disabled={!seat.available} press={()=>setSelected(selected===seat.label?'':seat.label)} />)}
           </View>)}
           {actor?<Button title={t.hold} disabled={!selected||a.busy} press={()=>void a.run(async()=>{
             const id=`${trip.id}:${from?.id}:${to?.id}:${selected}`;
@@ -171,7 +202,7 @@ export function TicketDetail() {
   useEffect(()=>{void a.run(load);},[id,actor?.id,offline]);
   return <Screen title={t.tickets}><Notice {...a} />
     {!ticket&&!a.busy&&<Copy>{t.noTickets}</Copy>}
-    {ticket&&actor&&<Card><Copy heading>{t.ticketReady}</Copy>
+    {ticket&&actor&&<Card><Copy heading>درب · DARB</Copy><Copy muted>{t.ticketReady}</Copy>
       <Copy>{rtl?ticket.board_ar:ticket.board_en} · {rtl?ticket.drop_ar:ticket.drop_en}</Copy>
       <Copy>{ticket.passenger} · {ticket.operator}</Copy>
       <Copy>{t.seat} {ticket.seat_label} · {date(ticket.departure_at)}</Copy><Copy>{t[ticket.status]}</Copy>
@@ -196,7 +227,7 @@ export function Groups() {
   const load=async()=>setGroups(await api('groups'));
   const detail=async(id:string)=>setOpen({id,data:await api(`groups/${id}`)});
   useFocusEffect(useCallback(()=>{void a.run(load);},[actor?.id]));
-  return <Screen title={t.groups}><Notice {...a} /><Button quiet title={t.refresh} press={()=>void a.run(load)} />
+  return <Screen title={t.groups} refresh={()=>void a.run(load)} refreshing={a.busy}><Notice {...a} /><Button quiet title={t.refresh} press={()=>void a.run(load)} />
     {groups?.length===0&&<Copy>{t.noGroups}</Copy>}
     {groups?.map(group=><Card key={group.id}><Copy heading>{group.name}</Copy><Copy>{group.operator} · {money(group.fare_iqd)} / {group.period_days} {say('يوم','days')}</Copy>
       {group.membership==='active'?<Button title={t.share} press={()=>void a.run(()=>detail(group.id))} />

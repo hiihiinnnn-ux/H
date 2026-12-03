@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useColorScheme, type TextInputProps } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, useColorScheme, type TextInputProps } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { ApiError, brand, currency, dateTime, messages } from '@darb/shared';
@@ -35,13 +35,27 @@ export function useRun() {
   }
   return {busy,error,success,run};
 }
-export function Screen({title,children}:{title:string;children:ReactNode}) {
+export function Screen({title,children,refresh,refreshing=false}:{title:string;children:ReactNode;refresh?:()=>void;refreshing?:boolean}) {
   const {colors}=useUi();
   return <SafeAreaView style={{flex:1,backgroundColor:colors.page}} edges={['left','right','bottom']}>
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
+    <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={styles.scroll}
+      refreshControl={refresh ? <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} colors={[colors.accent]} /> : undefined}>
       <Copy heading>{title}</Copy>{children}
     </ScrollView>
   </SafeAreaView>;
+}
+export function Sheet({title,children,close}:{title:string;children:ReactNode;close:()=>void}) {
+  const {colors,t}=useUi();
+  return <Modal visible transparent onRequestClose={close} statusBarTranslucent>
+    <View style={styles.modal}>
+      <Pressable style={StyleSheet.absoluteFill} accessible={false} onPress={close} />
+      <SafeAreaView accessibilityViewIsModal edges={['bottom','left','right']} style={[styles.sheet,{backgroundColor:colors.surface}]}>
+        <Copy heading>{title}</Copy>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheetScroll}>{children}</ScrollView>
+        <Button quiet title={t.close} press={close} />
+      </SafeAreaView>
+    </View>
+  </Modal>;
 }
 export function Copy({children,heading=false,muted=false}:{children:ReactNode;heading?:boolean;muted?:boolean}) {
   const {colors,rtl}=useUi();
@@ -76,7 +90,10 @@ export function Notice({busy,error,success}:{busy?:boolean;error?:string;success
     {!!success&&<Copy>{success}</Copy>}</>;
 }
 const styles=StyleSheet.create({
-  scroll:{padding:16,gap:12},card:{padding:15,gap:10,borderWidth:1,borderRadius:13},
+  scroll:{padding:18,gap:14},card:{padding:16,gap:10,borderWidth:1,borderRadius:15},
+  modal:{flex:1,justifyContent:'flex-end',backgroundColor:'#11121499'},
+  sheet:{maxHeight:'75%',padding:18,borderTopStartRadius:24,borderTopEndRadius:24,gap:10},
+  sheetScroll:{paddingVertical:6,gap:8},
   button:{minHeight:46,borderWidth:1,borderRadius:10,paddingHorizontal:12,paddingVertical:9,justifyContent:'center'},
   input:{minHeight:46,borderWidth:1,borderRadius:9,paddingHorizontal:12,paddingVertical:8},
 });

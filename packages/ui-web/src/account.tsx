@@ -5,13 +5,14 @@ import { ApiError, dateTime, messages, type Actor, type Locale } from '@darb/sha
 import { api, Empty, Field, form, Notice, pick, useActions, value } from './common';
 
 type Device = { id: string; device_name: string; created_at: string; expires_at: string };
-export function Account({ locale, actor, onActor, privileged = false, allowRegister = true }: {
+export type AccountMode = 'login' | 'register' | 'recover';
+export function Account({ locale, actor, onActor, privileged = false, allowRegister = true, initialMode = 'login' }: {
   locale: Locale; actor: Actor | null | undefined; onActor: (actor: Actor | null) => void;
-  privileged?: boolean; allowRegister?: boolean;
+  privileged?: boolean; allowRegister?: boolean; initialMode?: AccountMode;
 }) {
   const t = messages[locale];
   const a = useActions(locale);
-  const [mode, setMode] = useState<'login' | 'register' | 'recover'>('login');
+  const [mode, setMode] = useState<AccountMode>(!allowRegister && initialMode === 'register' ? 'login' : initialMode);
   const [showMfa, setShowMfa] = useState(privileged);
   const [devices, setDevices] = useState<Device[]>();
   const [enrollment, setEnrollment] = useState<{ secret: string; enrollment: string }>();

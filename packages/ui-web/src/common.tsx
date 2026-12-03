@@ -70,7 +70,7 @@ export function Shell({ locale, view, portal, children }: {
   const text = messages[locale];
   const base = `/${locale}`;
   const nav = [['', text.home], ['trips', text.trips], ['groups', text.groups], ['tickets', text.tickets], ['profile', text.profile]];
-  return <><a className="skip" href="#main">{pick(locale, 'انتقل للمحتوى', 'Skip to content')}</a>
+  return <div className={portal ? `portal-site portal-${portal}` : undefined}><a className="skip" href="#main">{pick(locale, 'انتقل للمحتوى', 'Skip to content')}</a>
     <header className="top"><div className="top-inner">
       <a className="brand" href={base}><img src={brand.logo} width="40" height="40" alt="" />
         <span>{brand[locale]}</span></a>
@@ -84,7 +84,7 @@ export function Shell({ locale, view, portal, children }: {
     <main id="main">{children}</main>
     <footer><div><span className="wordmark">{brand[locale]}</span><span>{pick(locale, 'رحلات الباص في العراق', 'Bus travel in Iraq')}</span>
       {!portal && <a href={`${base}/android`}>{pick(locale, 'تطبيق أندرويد', 'Android app')}</a>}</div></footer>
-  </>;
+  </div>;
 }
 
 export function Field({ label, children }: { label: string; children: ReactNode }) {

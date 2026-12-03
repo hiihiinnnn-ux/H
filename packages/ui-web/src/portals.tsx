@@ -55,18 +55,19 @@ export function OperatorPortal({ locale, view }: { locale: Locale; view: string[
   };
   useEffect(() => { if (actor?.emailVerified || actor?.phoneVerified) void a.run(load); }, [actor?.id, actor?.emailVerified, actor?.phoneVerified]);
   const open = async (id: string) => setDashboard(await api(`operator/organizations/${id}`));
+  const onboarding = view[0] === 'register';
   return <Shell locale={locale} view={view} portal="operator">
-    {!actor ? <Account locale={locale} actor={actor} onActor={setActor} /> : <>
+    {!actor ? <Account locale={locale} actor={actor} onActor={setActor} initialMode={onboarding ? 'register' : 'login'} /> : <>
       <section className="section"><div className="heading"><h1>{t.operator}</h1><div className="actions">
         <button className="quiet" onClick={() => setShowAccount(!showAccount)}>{t.profile}</button>
         <button className="quiet" onClick={() => void a.run(load)}>{t.refresh}</button></div></div>
-        {showAccount && <Account locale={locale} actor={actor} onActor={updated => { if (!updated) { setOrgs(undefined); setDashboard(undefined); } setActor(updated); }} />}
+        {(showAccount || (onboarding && !(actor.emailVerified || actor.phoneVerified))) && <Account locale={locale} actor={actor} onActor={updated => { if (!updated) { setOrgs(undefined); setDashboard(undefined); } setActor(updated); }} />}
         <Notice {...a} locale={locale} />
         {!(actor.emailVerified || actor.phoneVerified) && <Empty>{pick(locale,'فعّل بريدك أو رقمك من صفحة الحساب للمتابعة.','Verify your email or mobile number from your profile to continue.')}</Empty>}
         {invitations.map(invite => <div className="card" key={invite.id}>{invite.name} · {invite.role}
           <button onClick={() => void a.run(async () => { await api(`operator/invitations/${invite.id}/accept`,'POST'); await load(); })}>
             {pick(locale,'قبول الدعوة','Accept invitation')}</button></div>)}
-        <details><summary>{pick(locale,'تسجيل مشغّل نقل','Register an operator')}</summary>
+        <details open={onboarding || undefined}><summary>{pick(locale,'تسجيل مشغّل نقل','Register an operator')}</summary>
           <form className="form-grid" onSubmit={event => { const data = form(event); void a.run(async () => {
             const created = await api<{id:string}>('operator/organizations','POST',{ name: value(data,'name'), kind: value(data,'kind') });
             await load(); await open(created.id);
@@ -181,10 +182,22 @@ function OperatorDashboard({ data, locale, reload }: { data: Dashboard; locale: 
     routeId:value(f,'routeId'),vehicleId:value(f,'vehicleId'),driverId:value(f,'driverId'),
     groupId:value(f,'groupId') || undefined,fareIqd:Number(value(f,'fareIqd')),payOnBoard:f.has('payOnBoard'),
   });
-  return <section className="section"><h2>{data.organization.name}</h2><Notice {...a} locale={locale} />
-    <div className="subgrid">{sections.map(section => <details className="panel" key={section.title}>
+  const destinations = [...sections.map(section => section.title), l('جدولة الرحلات','Trip scheduling'),
+    l('الجداول المتكررة','Recurring schedules'), t.groups, l('التقارير والشكاوى','Reports and complaints')];
+  return <section className="section"><header className="portal-banner"><div><h2>{data.organization.name}</h2>
+    <p>{status(locale,data.organization.status)}</p></div></header><Notice {...a} locale={locale} />
+    <div className="fleet-summary">{data.vehicles.map(vehicle => <article className="card" key={String(vehicle.id)}>
+      <h3>{vehicle.label}</h3><p><bdi>{vehicle.plate}</bdi> · {vehicle.seats} {l('مقاعد','seats')}</p>
+      <p className="muted">{status(locale,vehicle.verification_status)}</p>
+    </article>)}</div>
+    <div className="operator-workspace"><nav className="workspace-nav" aria-label={l('إدارة المشغّل','Operator workspace')}>
+      {destinations.map((title,index) => <a key={title} href={`#operator-section-${index}`} onClick={() => {
+        const panel = document.getElementById(`operator-section-${index}`);
+        if (panel instanceof HTMLDetailsElement) panel.open = true;
+      }}>{title}</a>)}
+    </nav><div className="subgrid workspace-panels">{sections.map((section,index) => <details className="panel" key={section.title} id={`operator-section-${index}`}>
       <summary>{section.title}</summary>{section.body}</details>)}
-      <details className="panel"><summary>{l('جدولة الرحلات','Trip scheduling')}</summary>
+      <details className="panel" id="operator-section-5"><summary>{l('جدولة الرحلات','Trip scheduling')}</summary>
         <form className="form-grid" onSubmit={event => { const f=form(event); void call('trips',{...tripPayload(f),
           departureAt: value(f,'departureAt') + ':00+03:00', cancelBeforeMinutes:Number(value(f,'cancel')),
         }); }}>{tripFields}{field(l('موعد الانطلاق بتوقيت بغداد','Departure in Baghdad time'),'departureAt','datetime-local')}
@@ -194,7 +207,7 @@ function OperatorDashboard({ data, locale, reload }: { data: Dashboard; locale: 
         {data.trips.filter(row=>row.status==='draft').map(row=><p key={String(row.id)}><button className="quiet" onClick={()=>void call(`trips/${row.id}/publish`)}>{l('نشر الرحلة','Publish trip')}</button>
           {' '}{row.name} · {dateTime(String(row.departure_at),locale)}</p>)}
       </details>
-      <details className="panel"><summary>{l('الجداول المتكررة','Recurring schedules')}</summary>
+      <details className="panel" id="operator-section-6"><summary>{l('الجداول المتكررة','Recurring schedules')}</summary>
         <form className="form-grid" onSubmit={event=>{ const f=form(event); void call('schedules',{...tripPayload(f),
           weekdays:f.getAll('weekday').map(Number),departureLocal:value(f,'departure'),startsOn:value(f,'start'),endsOn:value(f,'end'),
         }); }}>{tripFields}{field(l('وقت بغداد','Baghdad time'),'departure','time')}
@@ -204,7 +217,7 @@ function OperatorDashboard({ data, locale, reload }: { data: Dashboard; locale: 
               {l(day,['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][i]!)}</label>)}</fieldset><button>{t.save}</button></form>
         <Rows rows={data.schedules} cols={[[ 'departure_local',t.departure ],['starts_on',l('البداية','Starts')],['ends_on',l('النهاية','Ends')]]} locale={locale} />
       </details>
-      <details className="panel"><summary>{t.groups}</summary>
+      <details className="panel" id="operator-section-7"><summary>{t.groups}</summary>
         <form className="form-grid" onSubmit={event=>{ const f=form(event); void call('groups',{
           routeId:value(f,'routeId'),name:value(f,'name'),kind:value(f,'kind'),visibility:value(f,'visibility'),
           capacity:Number(value(f,'capacity')),periodDays:Number(value(f,'periodDays')),fareIqd:Number(value(f,'fareIqd')),
@@ -243,7 +256,7 @@ function OperatorDashboard({ data, locale, reload }: { data: Dashboard; locale: 
           }); }}><p>{report.body} · {report.reason}</p>{!report.hidden_at && <>{field(l('سبب الإخفاء','Reason to hide'),'reason')}<button>{l('إخفاء الرسالة','Hide message')}</button></>}</form>)}
         </>}
       </details>
-      <details className="panel"><summary>{l('التقارير والشكاوى','Reports and complaints')}</summary>
+      <details className="panel" id="operator-section-8"><summary>{l('التقارير والشكاوى','Reports and complaints')}</summary>
         <Rows rows={data.payments} cols={[[ 'status',l('الحالة','Status') ],['transactions',l('العمليات','Transactions')],['amount_iqd',l('المبلغ بالدينار','Amount in IQD')]]} locale={locale} />
         <button className="quiet" onClick={()=>downloadCsv('darb-trips.csv',
           [['Route','Departure UTC','Status','Fare IQD','Reservations'],...data.trips.map(row=>[row.name,row.departure_at,row.status,row.fare_iqd,row.reservations])],
@@ -253,7 +266,7 @@ function OperatorDashboard({ data, locale, reload }: { data: Dashboard; locale: 
             <Field label={l('الرد','Response')}><textarea name="response" required minLength={3} defaultValue={String(row.response??'')} /></Field><button>{t.send}</button>
           </form>}</div>)}
       </details>
-    </div>
+    </div></div>
   </section>;
 }
 
@@ -273,7 +286,7 @@ export function AdminPortal({ locale, view }: { locale:Locale; view:string[] }) 
   const role = (name:string)=>actor?.roles.includes(name as never);
   return <Shell locale={locale} view={view} portal="admin">
     {!actor ? <Account locale={locale} actor={actor} onActor={setActor} privileged allowRegister={false} /> : <section className="section">
-      <div className="heading"><h1>{t.admin}</h1><button className="quiet" onClick={()=>showProfile(!profile)}>{t.profile}</button></div>
+      <div className="heading portal-banner"><h1>{t.admin}</h1><button className="quiet" onClick={()=>showProfile(!profile)}>{t.profile}</button></div>
       {profile && <Account locale={locale} actor={actor} onActor={updated=>{if(!updated)setResult(undefined);setActor(updated);}} allowRegister={false} />}
       {!actor.mfa || !actor.roles.length ? <Empty>{l('يلزم امتلاك صلاحية إدارية وتفعيل المصادقة متعددة العوامل.','An administrative grant and multi-factor authentication are required.')}</Empty>
         : <form className="panel form-grid" onSubmit={event=>{const f=form(event); const reason=value(f,'reason');setPurpose(reason);void a.run(()=>load(reason));}}>

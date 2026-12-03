@@ -27,7 +27,7 @@ const releaseBuild = process.env.EAS_BUILD === 'true' && ['apk','production'].in
 if (releaseBuild) validateAndroidRelease(process.env);
 else assertProjectIdentity(process.env);
 export default ({ config }: ConfigContext): ExpoConfig => ({
-  ...config, name: 'DARB | درب', slug: 'darb', scheme: 'darb', version: '0.1.0', icon: './assets/icon.png',
+  ...config, name: 'DARB | درب', slug: 'darb', scheme: 'darb', version: '0.2.0', icon: './assets/icon.png',
   userInterfaceStyle: 'automatic', orientation: 'portrait',
   owner: easOwner,
   ios: { bundleIdentifier: applicationId, supportsTablet: true },
@@ -39,6 +39,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   plugins: [
     'expo-router', 'expo-secure-store', 'expo-dev-client',
+    ['expo-splash-screen', { image: './assets/adaptive.png', imageWidth: 160, backgroundColor: '#202124' }],
     ['expo-notifications', { defaultChannel: 'trips' }],
     ['expo-camera', { cameraPermission: 'Allow DARB to scan bus tickets and take document photos.', recordAudioAndroid: false }],
     ['expo-location', {
