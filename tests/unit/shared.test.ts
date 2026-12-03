@@ -5,6 +5,17 @@ import { baghdadDay, currency, direction, normalizeIraqiPhone } from '../../pack
 import { holdSeat, recurringInput, routeInput, samples } from '../../packages/shared/src/contracts';
 import { passwordHash, passwordMatches, totpCounter } from '../../apps/api/src/crypto';
 import { clientIp } from '../../apps/api/src/common';
+import { ApiError } from '../../packages/shared/src/client';
+import { mayUseOfflineTicket, networkUnavailable } from '../../apps/mobile/src/ticket-sync';
+
+test('offline ticket bootstrap only trusts a definite outage and never falls back on revoked access', () => {
+  assert.equal(networkUnavailable({isConnected:false,isInternetReachable:null}),true);
+  assert.equal(networkUnavailable({isConnected:true,isInternetReachable:false}),true);
+  assert.equal(networkUnavailable({isConnected:null,isInternetReachable:null}),false);
+  assert.equal(networkUnavailable({isConnected:true,isInternetReachable:true}),false);
+  for (const status of [401,403,404,410]) assert.equal(mayUseOfflineTicket(new ApiError(status,'test')),false);
+  assert.equal(mayUseOfflineTicket(new TypeError('Network unavailable')),true);
+});
 
 test('Iraqi phone normalization supports local and Arabic digits', () => {
   for (const form of ['0770 123 4567','7701234567','9647701234567','+9647701234567','009647701234567','٠٧٧٠١٢٣٤٥٦٧','۰۷۷۰۱۲۳۴۵۶۷'])

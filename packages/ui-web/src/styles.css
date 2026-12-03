@@ -152,7 +152,7 @@ th, td { text-align: start; padding: .45rem .65rem; border-bottom: 1px solid var
 .trip-fare { display: grid; gap: .25rem; align-items: start; }
 .trip-fare .fare { font-size: 1.2rem; }
 .trip-fare button { margin-top: .35rem; }
-.bus-layout { display: grid; grid-template-columns: minmax(0, auto) 1fr; gap: clamp(1rem, 4vw, 2.5rem); align-items: start; }
+.bus-layout { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 26rem); justify-content: center; gap: clamp(1rem, 4vw, 2.5rem); align-items: start; }
 .bus-interior { border: 1px solid var(--line); border-block-start: 4px solid var(--red); border-radius: 1.5rem .9rem .9rem .9rem; padding: .9rem; background: var(--page); max-width: 100%; }
 .bus-front { border-bottom: 1px solid var(--line); padding-block-end: .65rem; margin-block-end: .75rem; color: var(--muted); font-size: .84rem; }
 .bus-legend { display: flex; flex-wrap: wrap; gap: .5rem 1rem; list-style: none; padding: 0; margin: 0 0 1rem; }
@@ -179,6 +179,10 @@ th, td { text-align: start; padding: .45rem .65rem; border-bottom: 1px solid var
 .home-android-copy { max-width: 36rem; }
 .home-android-copy > img { display: block; margin-block-end: .75rem; border-radius: .85rem; }
 .home-android-copy .actions { margin-block-start: .9rem; }
+.android-media { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 1.5rem; }
+.native-preview { display: block; width: min(38vw, 11.25rem); height: auto; border: 5px solid #111214; border-radius: 1rem; }
+.trip-skeleton span { height: .9rem; background: var(--line); border-radius: .3rem; width: min(76%, 22rem); }
+.trip-skeleton span:last-child { width: min(48%, 10rem); }
 .android-version { color: #e3e3e6; }
 .download-page { width: min(100%, 42rem); margin-inline: auto; padding: clamp(1.2rem, 4vw, 2.6rem); display: grid; justify-items: start; gap: .75rem; }
 .download-page > img { border-radius: .85rem; }

@@ -6,7 +6,7 @@ import { brand, currency, messages, type Group, type Locale } from '@darb/shared
 import { api, Empty, Notice, pick, useActions } from './common';
 import { Shield, type PassengerLinks } from './passenger-shell';
 
-export type Release = { url: string; version: string };
+export type Release = { url: string; version: string; screenshot?: string };
 
 export function HomeSections({ locale, links, release, authenticated, pilot }: {
   locale: Locale; links: PassengerLinks; release: Release | null; authenticated: boolean; pilot: ReactNode;
@@ -56,10 +56,14 @@ export function HomeSections({ locale, links, release, authenticated, pilot }: {
           <a className="button quiet" href={download}>{l('طريقة التثبيت', 'Installation instructions')}</a>
         </div>
       </div>
-      {qr && <figure className="home-qr"><a href={download} aria-label={l('صفحة تنزيل تطبيق درب', 'DARB download page')}>
-        <img src={qr} width="116" height="116" alt="" /></a>
-        <figcaption>{l('امسح الرمز بموبايلك', 'Scan with your phone')}</figcaption>
-      </figure>}
+      <div className="android-media">
+        {release?.screenshot && <img className="native-preview" src={release.screenshot} width="180" height="360" loading="lazy"
+          alt={l('واجهة البحث في تطبيق درب للأندرويد', 'Trip search in the DARB Android app')} />}
+        {qr && <figure className="home-qr"><a href={download} aria-label={l('صفحة تنزيل تطبيق درب', 'DARB download page')}>
+          <img src={qr} width="116" height="116" alt="" /></a>
+          <figcaption>{l('امسح الرمز بموبايلك', 'Scan with your phone')}</figcaption>
+        </figure>}
+      </div>
     </section>
     <section className="home-admin" aria-labelledby="home-admin"><span className="shield-mark"><Shield /></span>
       <div><h2 id="home-admin">{l('الإدارة والرقابة', 'Administration and oversight')}</h2>

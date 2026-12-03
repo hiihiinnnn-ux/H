@@ -3,7 +3,7 @@ import { AppState } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
 import * as SecureStore from 'expo-secure-store';
 import { ApiError, client, type Actor, type Credentials, type Locale, type Ticket } from '@darb/shared';
-import { mayUseOfflineTicket } from './ticket-sync';
+import { mayUseOfflineTicket, networkUnavailable } from './ticket-sync';
 
 const tokenKey = 'darb.session';
 const apiBase = process.env.EXPO_PUBLIC_API_URL ?? (__DEV__ ? 'http://10.0.2.2:4000/v1/' : '');
@@ -86,6 +86,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (!currentToken) return;
       const stored = await SecureStore.getItemAsync(profileKey);
       const profile = stored ? JSON.parse(stored) as Actor : null;
+      const network = await NetInfo.fetch().catch(() => null);
+      if (network && networkUnavailable(network)) {
+        setActor(profile);
+        setOffline(true);
+        return;
+      }
       try { await setProfile(await api('auth/me')); }
       catch (error) {
         if (error instanceof ApiError && error.status===401) await clear(profile);
@@ -108,7 +114,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let connected = true;
     const cancel = NetInfo.addEventListener(state => {
-      const available = state.isConnected !== false && state.isInternetReachable !== false;
+      const available = !networkUnavailable(state);
       if (available && !connected) void reconnect().catch(() => undefined);
       if (!available && currentToken) setOffline(true);
       connected = available;

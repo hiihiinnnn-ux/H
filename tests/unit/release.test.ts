@@ -15,6 +15,9 @@ test('Android release metadata requires an Expo APK URL and artifact and signer 
   assert.equal(approvedAndroidRelease(JSON.stringify({...metadata,url:metadata.url+'?token=test'})),null);
   assert.equal(approvedAndroidRelease(JSON.stringify({...metadata,applicationId:'com.example.other'})),null);
   assert.equal(approvedAndroidRelease(JSON.stringify({...metadata,signingSha256:'bad'})),null);
+  const screenshots = {ar:'/android-screenshots/1.0.0-ar.webp',en:'https://unrelated.invalid/sample.webp'};
+  assert.deepEqual(approvedAndroidRelease(JSON.stringify({...metadata,screenshots}))?.screenshots,{ar:screenshots.ar});
+  assert.equal(approvedAndroidRelease(JSON.stringify({...metadata,screenshots:{ar:'/android-screenshots/0.1.0-ar.webp'}}))?.screenshots,undefined);
 });
 
 test('signed Android release requires public HTTPS API and pins DARB’s project and package', () => {

@@ -1,5 +1,9 @@
 import { ApiError, type Booking, type Ticket } from '@darb/shared';
 
+export function networkUnavailable(state: { isConnected: boolean | null; isInternetReachable: boolean | null }) {
+  return state.isConnected === false || state.isInternetReachable === false;
+}
+
 export function mayUseOfflineTicket(error: unknown) {
   return error instanceof TypeError || (error instanceof ApiError && error.status >= 500);
 }
