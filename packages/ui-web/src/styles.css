@@ -170,6 +170,9 @@ th, td { text-align: start; padding: .45rem .65rem; border-bottom: 1px solid var
 .home-group-grid:empty { display: none; }
 .home-group { position: relative; scroll-margin-block: 1rem; border-inline-start: 3px solid var(--red); }
 .home-group:target { outline: 2px solid var(--red); outline-offset: 3px; }
+.group-catalog-card { padding: clamp(1rem,3vw,1.65rem); }
+.membership-status { padding: .35rem .7rem; border-radius: .5rem; background: var(--page); font-size: .88rem; font-weight: 700; }
+.group-details { border-block-start: 1px solid var(--line); padding-block-start: 1rem; display: grid; gap: .85rem; }
 .text-link { width: fit-content; color: var(--ink); font-weight: 700; text-underline-offset: .24em; }
 .text-link:hover { text-decoration-color: var(--red); }
 .home-owner, .home-android { border: 1px solid var(--line); border-radius: 1rem; padding: clamp(1.25rem, 4vw, 3rem); grid-template-columns: 1fr auto; align-items: center; }
@@ -210,6 +213,13 @@ th, td { text-align: start; padding: .45rem .65rem; border-bottom: 1px solid var
 .workspace-panels > .panel[open] { grid-column: 1 / -1; }
 .portal-site thead { background: var(--page); }
 .portal-site tbody tr:hover { background: var(--red-soft); }
+.trip-board { margin-block: 1rem; padding-block-start: 1rem; border-block-start: 1px solid var(--line); display: grid; gap: .85rem; }
+.calendar-days { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,7.25rem),1fr)); gap: .45rem; }
+.calendar-days button { display: grid; justify-items: center; gap: .15rem; }
+.calendar-days small { color: var(--muted); font-weight: 400; }
+.operation-meters { display: grid; gap: .55rem; padding: 0; list-style: none; }
+.operation-meters li { display: grid; grid-template-columns: minmax(6.5rem,auto) minmax(0,1fr) minmax(2rem,auto); align-items: center; gap: .65rem; }
+.operation-meters meter { width: 100%; height: .9rem; accent-color: var(--action); }
 button, .button { transition: filter 130ms ease, background-color 130ms ease, transform 130ms ease; }
 button:not(:disabled):active, .button:active { transform: translateY(1px); }
 @media (max-width: 1040px) {

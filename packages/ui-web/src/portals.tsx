@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { currency, dateTime, messages, type Locale } from '@darb/shared';
+import { baghdadDay, currency, dateTime, messages, type Locale, type PlatformRole } from '@darb/shared';
 import { Account } from './account';
 import { api, downloadCsv, Empty, Field, form, Notice, pick, Shell, useActions, useActor, value } from './common';
 
@@ -34,6 +34,43 @@ function Rows({ rows, cols, locale }: { rows: Row[]; cols: [string,string][]; lo
       {key.endsWith('_at') && row[key] ? dateTime(String(row[key]),locale)
         : key.endsWith('status') ? status(locale,row[key]) : key === 'fare_iqd' ? currency(Number(row[key]),locale) : String(row[key] ?? '—')}
     </td>)}</tr>)}</tbody></table></div>;
+}
+
+function TripBoard({ rows, locale }: { rows: Row[]; locale: Locale }) {
+  const [day, setDay] = useState('');
+  const [state, setState] = useState('');
+  const t = messages[locale];
+  const l = (ar: string, en: string) => pick(locale, ar, en);
+  const byDay = new Map<string, number>();
+  for (const row of rows) {
+    if (!row.departure_at) continue;
+    const key = baghdadDay(new Date(String(row.departure_at)));
+    byDay.set(key, (byDay.get(key) ?? 0) + 1);
+  }
+  const ordered = [...byDay].sort(([a], [b]) => a.localeCompare(b));
+  const today = baghdadDay();
+  const upcoming = ordered.filter(([date]) => date >= today);
+  const days = upcoming.length ? upcoming.slice(0, 7) : ordered.slice(-7);
+  const statuses = [...new Set(rows.map(row => String(row.status)))];
+  const shown = rows.filter(row => (!state || row.status === state) &&
+    (!day || (row.departure_at && baghdadDay(new Date(String(row.departure_at))) === day)));
+  return <div className="trip-board">
+    <div className="heading"><h3>{l('جدول الحجوزات','Booking calendar')}</h3>
+      {(day || state) && <button type="button" className="quiet" onClick={() => { setDay(''); setState(''); }}>{l('عرض كل الرحلات','Show all trips')}</button>}</div>
+    {!!days.length && <div className="calendar-days" role="group" aria-label={l('أيام الرحلات بتوقيت بغداد','Trip days in Baghdad time')}>
+      {days.map(([date, count]) => <button className={date === day ? 'selected' : 'quiet'} type="button" key={date}
+        aria-pressed={date === day} onClick={() => setDay(date === day ? '' : date)}>
+        <bdi>{date}</bdi><small>{count} {l('رحلة','trips')}</small></button>)}
+    </div>}
+    <div className="form-grid">
+      <Field label={l('تاريخ الانطلاق','Departure date')}><input type="date" value={day} onChange={event => setDay(event.target.value)} /></Field>
+      <Field label={l('حالة الرحلة','Trip status')}><select value={state} onChange={event => setState(event.target.value)}>
+        <option value="">{l('كل الحالات','All statuses')}</option>
+        {statuses.map(item => <option key={item} value={item}>{status(locale,item)}</option>)}
+      </select></Field>
+    </div>
+    <Rows rows={shown} cols={[[ 'name',l('المسار','Route') ],['departure_at',t.departure],['status',l('الحالة','Status')],['reservations',l('الحجوزات','Reservations')]]} locale={locale} />
+  </div>;
 }
 
 function Select({ name, items, field, placeholder, optional }: {
@@ -100,7 +137,7 @@ function OperatorDashboard({ data, locale, reload }: { data: Dashboard; locale: 
   const field = (label: string, name: string, type = 'text') =>
     <Field label={label}><input name={name} type={type} required /></Field>;
   const fieldSelect = (label: string, name: string, items: Row[], nameField: string, optional = false) =>
-    <Field label={label}><Select name={name} items={items} field={nameField} placeholder={t.select} optional={optional} /></Field>;
+    <Field label={label}><Select name={name} items={items} field={nameField} placeholder={l('اختار من القائمة','Select an option')} optional={optional} /></Field>;
   const sections: { title: string; body: ReactNode }[] = [
     { title: l('المستندات والتحقق','Documents and verification'), body: <>
       <form onSubmit={event => {
@@ -203,7 +240,7 @@ function OperatorDashboard({ data, locale, reload }: { data: Dashboard; locale: 
         }); }}>{tripFields}{field(l('موعد الانطلاق بتوقيت بغداد','Departure in Baghdad time'),'departureAt','datetime-local')}
           <Field label={l('آخر مهلة للإلغاء بالدقائق','Cancellation cutoff in minutes')}><input type="number" name="cancel" defaultValue="60" min="0" max="10080" required /></Field>
           <button>{l('جدولة رحلة','Schedule trip')}</button></form>
-        <Rows rows={data.trips} cols={[[ 'name',l('المسار','Route') ],['departure_at',t.departure],['status',l('الحالة','Status')],['reservations',l('الحجوزات','Reservations')]]} locale={locale} />
+        <TripBoard rows={data.trips} locale={locale} />
         {data.trips.filter(row=>row.status==='draft').map(row=><p key={String(row.id)}><button className="quiet" onClick={()=>void call(`trips/${row.id}/publish`)}>{l('نشر الرحلة','Publish trip')}</button>
           {' '}{row.name} · {dateTime(String(row.departure_at),locale)}</p>)}
       </details>
@@ -283,7 +320,8 @@ export function AdminPortal({ locale, view }: { locale:Locale; view:string[] }) 
   });}}><Field label={l('نتيجة المراجعة','Review outcome')}><select name="outcome">
     <option value="verified">{l('اعتماد','Approve')}</option><option value="rejected">{l('رفض','Reject')}</option>
   </select></Field><Field label={l('السبب','Reason')}><input name="reason" minLength={3} required /></Field><button>{t.save}</button></form>;
-  const role = (name:string)=>actor?.roles.includes(name as never);
+  const role = (name:PlatformRole)=>actor?.roles.includes(name);
+  const observedTrips = result?.operations.reduce((total, row) => total + Number(row.trips), 0) ?? 0;
   return <Shell locale={locale} view={view} portal="admin">
     {!actor ? <Account locale={locale} actor={actor} onActor={setActor} privileged allowRegister={false} /> : <section className="section">
       <div className="heading portal-banner"><h1>{t.admin}</h1><button className="quiet" onClick={()=>showProfile(!profile)}>{t.profile}</button></div>
@@ -321,6 +359,10 @@ export function AdminPortal({ locale, view }: { locale:Locale; view:string[] }) 
         </>}
         {(role('regulatory')||role('admin')||role('super_admin')) && <details className="panel" open>
           <summary>{l('إحصاءات الرحلات خلال ٣٠ يوماً','Trip statistics over 30 days')}</summary>
+          {observedTrips > 0 && <ul className="operation-meters">{result.operations.map(row => <li key={String(row.status)}>
+            <span>{status(locale,row.status)}</span><meter min={0} max={observedTrips} value={Number(row.trips)}
+              aria-label={status(locale,row.status)} /> <strong>{row.trips}</strong>
+          </li>)}</ul>}
           <Rows rows={result.operations} cols={[[ 'status',l('الحالة','Status') ],['trips',t.trips],['operators',t.operatorName]]} locale={locale} />
           <button className="quiet" onClick={()=>downloadCsv('darb-operational-report.csv',
             [['Status','Trips','Operators'],...result.operations.map(row=>[row.status,row.trips,row.operators])],row=>row)}>{l('تصدير التقرير','Export report')}</button>
