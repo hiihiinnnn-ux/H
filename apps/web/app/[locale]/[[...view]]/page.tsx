@@ -10,5 +10,5 @@ export default async function Page({params}: {params: Promise<{locale:string;vie
   if (locale !== 'ar' && locale !== 'en') notFound();
   const release = approvedAndroidRelease(process.env.DARB_ANDROID_RELEASE);
   return <Passenger locale={locale} view={view} links={applicationLinks()}
-    release={release && { url: release.url, version: release.version }} />;
+    release={release && { url: release.url, version: release.version, screenshot: release.screenshots?.[locale] }} />;
 }

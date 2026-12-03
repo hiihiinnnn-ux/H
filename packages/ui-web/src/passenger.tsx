@@ -110,14 +110,16 @@ function Search({ locale, actor, links, release }: {
       </form>
     </section>
     <section className="section trip-results"><div className="heading"><h2 ref={results} tabIndex={-1}>{t.results}</h2>
+      <div className="actions"><a className="text-link" href={`/${locale}/trips`}>{t.trips}</a>
       {!!tripList?.length && <select aria-label={pick(locale,'ترتيب الرحلات','Sort trips')} value={direction} onChange={event => {
         setDirection(event.target.value); if (search) void load(search, event.target.value);
-      }}><option value="departure">{t.soonest}</option><option value="fare">{t.price}</option></select>}
+      }}><option value="departure">{t.soonest}</option><option value="fare">{t.price}</option></select>}</div>
     </div>
       <Notice {...a} locale={locale} />
       {a.error && <button className="quiet" onClick={() => search ? void load(search, direction) : void loadPlaces()}>{t.retry}</button>}
       {places?.length === 0 && <Empty>{t.emptyStops}</Empty>}
-      {!tripList && !!places?.length && <Empty>{pick(locale,'حدد محطاتك فوق حتى تشوف الرحلات.','Select your stops above to see available trips.')}</Empty>}
+      {!tripList && !!places?.length && !a.busy && <Empty>{pick(locale,'حدد محطاتك فوق حتى تشوف الرحلات.','Select your stops above to see available trips.')}</Empty>}
+      {a.busy && search && !tripList && <div className="trip-skeleton card" aria-hidden="true"><span /><span /><span /></div>}
       {tripList?.length === 0 && <Empty>{t.emptyTrips}</Empty>}
       <div className="cards">{tripList?.map(trip => <article className="card trip" key={trip.id}>
         <div><h3>{trip.operator}</h3><p className="muted">{trip.route} · {trip.vehicle}</p>

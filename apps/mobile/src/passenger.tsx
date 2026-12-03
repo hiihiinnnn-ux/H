@@ -10,7 +10,7 @@ import { mayUseOfflineTicket, reconcileSavedTicket } from './ticket-sync';
 import { Button, Card, Copy, Input, Notice, Screen, Sheet, useRun, useUi } from './ui';
 
 export function Home() {
-  const {t,rtl,date,money,say}=useUi();const a=useRun();const router=useRouter();const {actor}=useSession();
+  const {t,rtl,date,money,say}=useUi();const a=useRun();const router=useRouter();const {actor,ready}=useSession();
   const [places,setPlaces]=useState<Place[]>();const [picker,setPicker]=useState<'from'|'to'>();
   const [filter,setFilter]=useState('');const [from,setFrom]=useState<Place>();const [to,setTo]=useState<Place>();
   const [day,setDay]=useState(baghdadDay);const [trips,setTrips]=useState<Trip[]>();
@@ -21,12 +21,13 @@ export function Home() {
   const name=(place:Place)=>rtl?place.name_ar:place.name_en;
   const load=async()=>setPlaces(await api('stops'));
   useEffect(()=>{
+    if(!ready)return;
     let active=true;
     setFrom(undefined);setTo(undefined);setTrips(undefined);setChosen(undefined);setHolding(undefined);setPilot(null);setPlaces(undefined);
     void a.run(async()=>{const result=await api<Place[]>('stops');if(active)setPlaces(result);});
     if(actor)void api<{pilot:BabilPilot|null}>('trips/academic-babil').then(result=>{if(active)setPilot(result.pilot);}).catch(()=>undefined);
     return()=>{active=false;};
-  },[actor?.id]);
+  },[actor?.id,ready]);
   const find=async(origin:Place,destination:Place,date:string)=>{
     setChosen(undefined);
     setTrips(await api(`trips?${queryString({from:origin.id,to:destination.id,date,sort})}`));
@@ -129,7 +130,7 @@ export function LocationCard({id}:{id:string}) {
 export function Trips() {return <BookingList />;}
 export function Tickets() {return <BookingList tickets />;}
 function BookingList({tickets=false}:{tickets?:boolean}) {
-  const {actor,offline}=useSession();const router=useRouter();const {t,rtl,date,money,say}=useUi();const a=useRun();
+  const {actor,offline,ready}=useSession();const router=useRouter();const {t,rtl,date,money,say}=useUi();const a=useRun();
   const [items,setItems]=useState<Booking[]>();const [track,setTrack]=useState('');const [complaint,setComplaint]=useState('');
   const [complaintText,setComplaintText]=useState('');
   const load=async()=>{
@@ -151,7 +152,7 @@ function BookingList({tickets=false}:{tickets?:boolean}) {
   };
   useFocusEffect(useCallback(()=>{void a.run(load);},[actor?.id,offline,tickets]));
   return <Screen title={tickets?t.tickets:t.trips}><Notice {...a} />
-    {!actor?<Button title={t.signIn} press={()=>router.push('/profile')} />:<Button quiet title={t.refresh} press={()=>void a.run(load)} />}
+    {!ready?<Notice busy />:!actor?<Button title={t.signIn} press={()=>router.push('/profile')} />:<Button quiet title={t.refresh} press={()=>void a.run(load)} />}
     {actor&&items?.length===0&&<Copy>{tickets?t.noTickets:t.emptyBookings}</Copy>}
     {actor&&items?.map(item=><Card key={item.id}>
       <Copy heading>{rtl?item.board_ar:item.board_en} · {rtl?item.drop_ar:item.drop_en}</Copy>
@@ -180,7 +181,7 @@ function BookingList({tickets=false}:{tickets?:boolean}) {
 }
 
 export function TicketDetail() {
-  const {id}=useLocalSearchParams<{id:string}>();const {actor,offline}=useSession();const {t,rtl,date,say}=useUi();const a=useRun();
+  const {id}=useLocalSearchParams<{id:string}>();const {actor,offline,ready}=useSession();const {t,rtl,date,say}=useUi();const a=useRun();
   const [ticket,setTicket]=useState<Ticket>();const [isSaved,setIsSaved]=useState(false);
   const load=async()=>{
     if(!actor||!uuid.safeParse(id).success)return;
@@ -201,7 +202,8 @@ export function TicketDetail() {
   };
   useEffect(()=>{void a.run(load);},[id,actor?.id,offline]);
   return <Screen title={t.tickets}><Notice {...a} />
-    {!ticket&&!a.busy&&<Copy>{t.noTickets}</Copy>}
+    {!ready&&<Notice busy />}
+    {ready&&!ticket&&!a.busy&&<Copy>{t.noTickets}</Copy>}
     {ticket&&actor&&<Card><Copy heading>درب · DARB</Copy><Copy muted>{t.ticketReady}</Copy>
       <Copy>{rtl?ticket.board_ar:ticket.board_en} · {rtl?ticket.drop_ar:ticket.drop_en}</Copy>
       <Copy>{ticket.passenger} · {ticket.operator}</Copy>
