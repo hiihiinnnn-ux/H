@@ -30,7 +30,7 @@ jobs:
           EXPO_PROJECT_ID: ${{ vars.EXPO_PROJECT_ID }}
           EXPO_OWNER: ${{ vars.EXPO_OWNER }}
           EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL }}
-          DARB_ANDROID_PACKAGE: ${{ vars.DARB_ANDROID_PACKAGE }}
+          DARB_ANDROID_PACKAGE: com.darb.transport
           BUILD_PROFILE: ${{ inputs.profile }}
         run: |
           test -n "$EXPO_TOKEN"

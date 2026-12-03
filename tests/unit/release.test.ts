@@ -1,26 +1,38 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { approvedAndroidRelease } from '../../apps/web/lib/android-release';
-import { validateAndroidRelease } from '../../apps/mobile/app.config';
+import mobileConfig, { validateAndroidRelease } from '../../apps/mobile/app.config';
+import easConfig from '../../apps/mobile/eas.json';
 import { proxy } from '../../packages/ui-web/src/proxy';
 
 test('Android release metadata requires an Expo APK URL and artifact and signer fingerprints', () => {
   const metadata = {url:'https://expo.dev/artifacts/eas/test-only-artifact.apk',
-    version:'1.0.0',sha256:'a'.repeat(64),signingSha256:'b'.repeat(64)};
+    applicationId:'com.darb.transport',version:'1.0.0',sha256:'a'.repeat(64),signingSha256:'b'.repeat(64)};
   assert.deepEqual(approvedAndroidRelease(JSON.stringify(metadata)),metadata);
   assert.equal(approvedAndroidRelease(undefined),null);
   assert.equal(approvedAndroidRelease(JSON.stringify({...metadata,url:'https://cdn.invalid/darb.apk'})),null);
   assert.equal(approvedAndroidRelease(JSON.stringify({...metadata,url:metadata.url.replace('.apk','.aab')})),null);
   assert.equal(approvedAndroidRelease(JSON.stringify({...metadata,url:metadata.url+'?token=test'})),null);
+  assert.equal(approvedAndroidRelease(JSON.stringify({...metadata,applicationId:'com.example.other'})),null);
   assert.equal(approvedAndroidRelease(JSON.stringify({...metadata,signingSha256:'bad'})),null);
 });
 
 test('signed Android release requires public HTTPS API, project owner and package identity', () => {
   const env = {EXPO_PUBLIC_API_URL:'https://darb.example.com/v1/',EXPO_OWNER:'darb-owner',
-    EXPO_PROJECT_ID:'9c1be8b9-189b-4367-aa7f-83bf6f486228',DARB_ANDROID_PACKAGE:'space.elsai.darb'};
+    EXPO_PROJECT_ID:'9c1be8b9-189b-4367-aa7f-83bf6f486228',DARB_ANDROID_PACKAGE:'com.darb.transport'};
   assert.doesNotThrow(()=>validateAndroidRelease(env));
   assert.throws(()=>validateAndroidRelease({...env,EXPO_PUBLIC_API_URL:'http://localhost:4000/v1'}),/HTTPS/);
   assert.throws(()=>validateAndroidRelease({...env,DARB_ANDROID_PACKAGE:''}),/DARB_ANDROID_PACKAGE/);
+  assert.throws(()=>validateAndroidRelease({...env,DARB_ANDROID_PACKAGE:'com.example.other'}),/DARB_ANDROID_PACKAGE/);
+  const config = mobileConfig({ config: { name: 'DARB', slug: 'darb' } });
+  assert.equal(config.android?.package,'com.darb.transport');
+  assert.equal(config.scheme,'darb');
+  for (const profile of [easConfig.build.apk,easConfig.build.production]) {
+    assert.equal(profile.env.DARB_ANDROID_PACKAGE,config.android?.package);
+    assert.equal(profile.android.credentialsSource,'remote');
+  }
+  assert.equal(easConfig.build.apk.android.buildType,'apk');
+  assert.equal(easConfig.build.production.android.buildType,'app-bundle');
 });
 
 test('production proxy requires exact host and origin and sends a Secure host-only cookie', async context => {

@@ -4,7 +4,7 @@ Use a clean authorized Android emulator or device, the signed standalone APK, an
 
 | Scenario | Observe |
 | --- | --- |
-| Install with `adb install -r`, then disconnect any bundler | App opens without Metro or Expo Go and displays Arabic RTL. The language selector switches to English LTR. |
+| Confirm `apkanalyzer manifest application-id` reports `com.darb.transport`, then install and disconnect any bundler | App opens without Metro or Expo Go and displays Arabic RTL. The language selector switches to English LTR. The `darb://tickets` link opens the Tickets screen in the native app. |
 | Passenger signs in, books and confirms | Correct seat, locked fare and QR in the booking record. Sign-out clears the saved ticket. |
 | Save a ticket, switch to airplane mode, restart and present the ticket | Saved ticket is available and identified as offline. Reconnect and cancel or revoke through an authorized session. Open the Tickets screen and confirm that a positively revoked ticket is removed. |
 | Driver scans the same approved synthetic QR twice | One validated boarding. The second scan returns already boarded. Permission denied entry cannot scan. |
