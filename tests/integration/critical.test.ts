@@ -66,6 +66,16 @@ test('health, OpenAPI, input validation, credentials and revocation',async()=>{
   const spec=await ok<{paths:Record<string,unknown>}>('openapi.json');
   assert.ok(spec.paths['/v1/bookings/hold']);
   assert.ok(spec.paths['/v1/driver/trips/{id}/location']);
+  const governors=await ok<{id:string;source_uri:string}[]>('geography/governorates');
+  assert.equal(governors.length,19);
+  assert.ok(governors.find(row=>row.id==='darb-halabja')?.source_uri.startsWith('https://moj.gov.iq/'));
+  const districts=await ok<{coverage:string;districts:unknown[]}>('geography/district-reference');
+  assert.equal(districts.coverage,'historical');
+  assert.equal(districts.districts.length,101);
+  const preflight=await fetch(`${base}/v1/auth/login`,{method:'OPTIONS',headers:{
+    Origin:'https://unrelated.invalid','Access-Control-Request-Method':'POST',
+  }});
+  assert.equal(preflight.headers.get('Access-Control-Allow-Origin'),null);
   assert.equal((await request('trips/not-id/seats')).status,400);
   assert.equal((await request('bookings')).status,401);
   const user=await account('new',false);
@@ -203,9 +213,20 @@ test('operator verification, tenant isolation, concurrent segment booking, ticke
   assert.equal(joins.filter(result=>result.payload.status==='active').length,1);
   assert.equal(joins.filter(result=>result.payload.code==='group_full').length,4);
   const member=attempts[joins.findIndex(result=>result.payload.status==='active')]!.person;
-  const subscription=await ok<{id:string}>(orgPath+`/groups/${group.id}`,'POST',{accountId:member.actor.id,action:'record_cash'},owner.token);
+  const subscription=await ok<{id:string;ends_at:string}>(orgPath+`/groups/${group.id}`,'POST',{accountId:member.actor.id,action:'record_cash'},owner.token);
   const same=await ok<{id:string}>(orgPath+`/groups/${group.id}`,'POST',{accountId:member.actor.id,action:'record_cash'},owner.token);
   assert.equal(same.id,subscription.id);
+  const renewal = { accountId:member.actor.id,action:'renew_cash',key:randomUUID(),paidUntil:subscription.ends_at };
+  const renewalPath = orgPath+`/groups/${group.id}`;
+  assert.equal((await request(renewalPath,'POST',renewal,other.token)).status,404);
+  const receipts=await Promise.all([ok<{id:string;starts_at:string}>(renewalPath,'POST',renewal,owner.token),
+    ok<{id:string;starts_at:string}>(renewalPath,'POST',renewal,owner.token)]);
+  assert.equal(receipts[0].id,receipts[1].id);
+  assert.notEqual(receipts[0].id,subscription.id);
+  assert.equal(receipts[0].starts_at,subscription.ends_at);
+  assert.equal((await request(renewalPath,'POST',{...renewal,key:randomUUID()},owner.token)).payload.code,'subscription_changed');
+  const notifications=await ok<{kind:string}[]>('notifications','GET',undefined,member.token);
+  assert.equal(notifications.filter(row=>row.kind==='subscription_renewed').length,1);
   assert.equal((await request(`groups/${group.id}`,'GET',undefined,other.token)).status,404);
   await ok(`groups/${group.id}/messages`,'POST',{text:'Fixture group announcement'},member.token);
   const upcoming=baghdadDay(new Date(Date.now()+24*3_600_000));

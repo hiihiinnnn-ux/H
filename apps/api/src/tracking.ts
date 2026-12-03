@@ -143,9 +143,16 @@ export class Tracking {
   }
 
   sockets(server: Server) {
+    const configuredOrigins = process.env.WS_ALLOWED_ORIGINS?.split(',').map(entry => entry.trim()).filter(Boolean);
+    const allowedOrigins = configuredOrigins ? new Set(configuredOrigins.map(entry => {
+      const url = URL.parse(entry);
+      if (!url || url.protocol !== 'https:' || url.origin !== entry) throw new Error('Invalid WS_ALLOWED_ORIGINS entry');
+      return entry;
+    })) : undefined;
     const wss = new WebSocketServer({ noServer: true, maxPayload: 512 });
     server.on('upgrade', (request, socket, head) => {
-      if (request.url !== '/v1/locations/live' || wss.clients.size >= 2000) { socket.destroy(); return; }
+      if (request.url !== '/v1/locations/live' || wss.clients.size >= 2000 ||
+          (request.headers.origin && allowedOrigins && !allowedOrigins.has(request.headers.origin))) { socket.destroy(); return; }
       wss.handleUpgrade(request, socket, head, connection => wss.emit('connection', connection));
     });
     wss.on('connection', socket => {
@@ -163,6 +170,7 @@ export class Tracking {
           let prior = '';
           const send = async () => {
             if (pending || socket.readyState !== WebSocket.OPEN) return;
+            if (socket.bufferedAmount > 64 * 1024) { socket.terminate(); return; }
             pending = true;
             try {
               const account = required(await one<{ id: string }>(this.db.pool, `SELECT a.id FROM sessions s JOIN accounts a ON a.id=s.account_id

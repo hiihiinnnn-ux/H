@@ -35,9 +35,10 @@ export class Operator {
 
   async dashboard(actor: Actor, org: string) {
     await organizationAccess(this.db.pool, actor, org);
-    const [organization, stops, vehicles, drivers, routes, trips, groups, schedules, payments, complaints, documents, people, reviews] = await Promise.all([
+    const [organization, stops, vehicles, drivers, routes, trips, groups, schedules, payments, complaints, documents, people, reviews, governorates] = await Promise.all([
       one(this.db.pool, 'SELECT id,name,kind,status FROM organizations WHERE id=$1', [org]),
-      this.db.pool.query('SELECT id,name_ar,name_en,kind FROM stops WHERE organization_id=$1 ORDER BY name_ar LIMIT 500', [org]),
+      this.db.pool.query(`SELECT s.id,s.name_ar,s.name_en,s.kind,g.name_ar AS governorate_ar,g.name_en AS governorate_en
+        FROM stops s LEFT JOIN governorates g ON s.governorate_id=g.id WHERE s.organization_id=$1 ORDER BY s.name_ar LIMIT 500`, [org]),
       this.db.pool.query(`SELECT v.id,v.label,v.plate,v.verification_status,count(s.label)::int AS seats
         FROM vehicles v LEFT JOIN seats s ON s.vehicle_id=v.id WHERE v.organization_id=$1 GROUP BY v.id ORDER BY v.label LIMIT 300`, [org]),
       this.db.pool.query(`SELECT a.id,a.display_name,d.verification_status FROM drivers d JOIN accounts a ON a.id=d.account_id
@@ -57,10 +58,11 @@ export class Operator {
       this.db.pool.query(`SELECT a.id,a.display_name,m.role FROM organization_members m JOIN accounts a ON a.id=m.account_id
         WHERE m.organization_id=$1 ORDER BY a.display_name LIMIT 300`, [org]),
       this.db.pool.query('SELECT id,status,reason,created_at,reviewed_at FROM verification_requests WHERE organization_id=$1 ORDER BY created_at DESC LIMIT 50', [org]),
+      this.db.pool.query('SELECT id,name_ar,name_en FROM governorates WHERE verified_at IS NOT NULL ORDER BY name_ar'),
     ]);
     return { organization, stops: stops.rows, vehicles: vehicles.rows, drivers: drivers.rows, routes: routes.rows,
       trips: trips.rows, groups: groups.rows, schedules: schedules.rows, payments: payments.rows,
-      complaints: complaints.rows, documents: documents.rows, people: people.rows, reviews: reviews.rows };
+      complaints: complaints.rows, documents: documents.rows, people: people.rows, reviews: reviews.rows, governorates: governorates.rows };
   }
 
   async edit(actor: Actor, org: string, resource: string, payload: unknown) {
@@ -81,8 +83,11 @@ export class Operator {
           }
           case 'stops': {
             const i = parse(stopInput, payload);
-            entity = await one(tx, `INSERT INTO stops (organization_id,name_ar,name_en,kind,latitude,longitude)
-              VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`, [org, i.nameAr, i.nameEn, i.kind, i.latitude ?? null, i.longitude ?? null]);
+            if (i.governorateId && !await one(tx, 'SELECT id FROM governorates WHERE id=$1 AND verified_at IS NOT NULL', [i.governorateId])) {
+              fail(400, 'invalid_governorate');
+            }
+            entity = await one(tx, `INSERT INTO stops (organization_id,name_ar,name_en,kind,latitude,longitude,governorate_id)
+              VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`, [org, i.nameAr, i.nameEn, i.kind, i.latitude ?? null, i.longitude ?? null, i.governorateId ?? null]);
             break;
           }
           case 'vehicles': {

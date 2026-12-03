@@ -4,6 +4,7 @@ import { Database } from '@darb/database';
 import { cleanup, materializeTrips } from './maintenance';
 
 if (process.env.NODE_ENV !== 'production' && existsSync('../../.env')) process.loadEnvFile('../../.env');
+if (process.env.NODE_ENV === 'production' && !process.env.REDIS_URL) throw new Error('Production worker requires REDIS_URL');
 const redis = new URL(process.env.REDIS_URL ?? 'redis://127.0.0.1:6379');
 if (!['redis:', 'rediss:'].includes(redis.protocol)) throw new Error('Invalid REDIS_URL');
 const connection: ConnectionOptions = {
@@ -14,7 +15,7 @@ const connection: ConnectionOptions = {
 const retention = Number(process.env.LOCATION_RETENTION_DAYS ?? 7);
 if (!Number.isInteger(retention) || retention < 1 || retention > 90) throw new Error('Invalid GPS retention period');
 const db = new Database();
-const queue = new Queue('darb-maintenance', { connection });
+const queue = new Queue('darb-maintenance', { connection: { ...connection, maxRetriesPerRequest: 1 } });
 
 async function push() {
   if (!process.env.EXPO_PUSH_ACCESS_TOKEN) return;
@@ -23,7 +24,8 @@ async function push() {
     const result = await tx.query<{ id: string; token: string }>(`SELECT n.id,d.token FROM notifications n
       JOIN sessions s ON s.account_id=n.account_id AND s.revoked_at IS NULL AND s.expires_at>now()
       JOIN push_devices d ON d.session_id=s.id LEFT JOIN push_deliveries p ON (p.notification_id,p.token)=(n.id,d.token)
-      WHERE p.notification_id IS NULL AND n.created_at>now()-interval '24 hours' ORDER BY n.created_at LIMIT 50`);
+      JOIN accounts a ON a.id=s.account_id AND a.suspended_at IS NULL
+      WHERE p.notification_id IS NULL AND n.created_at>now()-interval '24 hours' ORDER BY n.created_at,n.id LIMIT 50`);
     if (!result.rowCount) return;
     const response = await fetch('https://exp.host/--/api/v2/push/send', {
       method: 'POST', headers: { Authorization: 'Bearer ' + process.env.EXPO_PUSH_ACCESS_TOKEN, 'Content-Type': 'application/json' },

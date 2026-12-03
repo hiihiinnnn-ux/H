@@ -3,8 +3,9 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { View } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import QRCode from 'react-native-qrcode-svg';
-import { baghdadDay, queryString, uuid, type Booking, type Group, type Location, type Place, type Seat, type Ticket, type Trip } from '@darb/shared';
-import { api, savedTickets, saveTicket, useSession } from './session';
+import { ApiError, baghdadDay, queryString, uuid, type Booking, type Group, type Location, type Place, type Seat, type Ticket, type Trip } from '@darb/shared';
+import { api, removeSavedTicket, savedTickets, saveTicket, useSession } from './session';
+import { mayUseOfflineTicket, reconcileSavedTicket } from './ticket-sync';
 import { Button, Card, Copy, Input, Notice, Screen, useRun, useUi } from './ui';
 
 export function Home() {
@@ -103,8 +104,19 @@ function BookingList({tickets=false}:{tickets?:boolean}) {
   const load=async()=>{
     if(!actor)return;
     if(tickets&&offline){setItems(await savedTickets(actor.id));return;}
-    try { const result=await api<Booking[]>('bookings');setItems(tickets?result.filter(item=>item.ticket_id):result); }
-    catch(error){if(tickets)setItems(await savedTickets(actor.id));else throw error;}
+    let result: Booking[];
+    try { result = await api<Booking[]>('bookings'); }
+    catch (error) {
+      if (tickets && mayUseOfflineTicket(error)) { setItems(await savedTickets(actor.id)); return; }
+      setItems(undefined);
+      throw error;
+    }
+    setItems(tickets ? result.filter(item => item.ticket_id) : result);
+    for (const ticket of await savedTickets(actor.id)) {
+      const updated = reconcileSavedTicket(ticket, result.find(booking => booking.id === ticket.id));
+      if (!updated) await removeSavedTicket(actor.id, ticket.id);
+      else if (updated.status !== ticket.status) await saveTicket(actor.id, updated);
+    }
   };
   useFocusEffect(useCallback(()=>{void a.run(load);},[actor?.id,offline,tickets]));
   return <Screen title={tickets?t.tickets:t.trips}><Notice {...a} />
@@ -116,7 +128,7 @@ function BookingList({tickets=false}:{tickets?:boolean}) {
       <Copy>{t[item.status]} · {money(item.fare_iqd)}</Copy>
       {item.ticket_id&&<Button title={t.tickets} press={()=>router.push({pathname:'/ticket/[id]',params:{id:item.id}})} />}
       {!tickets&&!offline&&['held','confirmed'].includes(item.status)&&<Button quiet title={t.cancel} press={()=>void a.run(async()=>{
-        await api(`bookings/${item.id}/cancel`,'POST');await load();
+        await api(`bookings/${item.id}/cancel`,'POST');await removeSavedTicket(actor.id,item.id);await load();
       })} />}
       {!tickets&&!offline&&item.status==='held'&&<Button title={t.confirm} press={()=>void a.run(async()=>{
         await api(`bookings/${item.id}/confirm`,'POST');await load();
@@ -142,13 +154,18 @@ export function TicketDetail() {
   const load=async()=>{
     if(!actor||!uuid.safeParse(id).success)return;
     setTicket(undefined);setIsSaved(false);
+    const cached=(await savedTickets(actor.id)).find(item=>item.id===id);
     if(!offline) {
-      try {setTicket(await api(`bookings/${id}/ticket`));return;}
+      try {
+        const current = await api<Ticket>(`bookings/${id}/ticket`);
+        if (cached) await saveTicket(actor.id,current);
+        setTicket(current);setIsSaved(!!cached);return;
+      }
       catch(error){
-        if(error instanceof Error && error.name!=='TypeError')throw error;
+        if (error instanceof ApiError && [401,403,404,410].includes(error.status)) await removeSavedTicket(actor.id,id);
+        if (!mayUseOfflineTicket(error)) throw error;
       }
     }
-    const cached=(await savedTickets(actor.id)).find(item=>item.id===id);
     setTicket(cached);setIsSaved(!!cached);
   };
   useEffect(()=>{void a.run(load);},[id,actor?.id,offline]);
@@ -163,7 +180,7 @@ export function TicketDetail() {
       </View>
       <Copy muted>{t.receipt} · {ticket.id}</Copy>
       {isSaved?<Copy>{t.offlineTicket}</Copy>:<Button title={say('احفظ التذكرة بدون إنترنت','Save ticket for offline use')}
-        press={()=>void a.run(()=>saveTicket(actor.id,ticket),say('انحفظت التذكرة.','Ticket saved.'))} />}
+        press={()=>void a.run(async()=>{await saveTicket(actor.id,ticket);setIsSaved(true);},say('انحفظت التذكرة.','Ticket saved.'))} />}
     </Card>}
   </Screen>;
 }

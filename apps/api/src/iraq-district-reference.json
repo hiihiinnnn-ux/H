@@ -1,0 +1,614 @@
+{
+  "source": "https://data.humdata.org/dataset/cod-ab-irq",
+  "license": "https://creativecommons.org/licenses/by/3.0/igo/",
+  "validOn": "2019-06-03",
+  "coverage": "historical",
+  "districts": [
+    {
+      "code": "IQG01Q01",
+      "governorate_id": "IQG01",
+      "name_ar": "الفلوجة",
+      "name_en": "Al-Falluja"
+    },
+    {
+      "code": "IQG01Q02",
+      "governorate_id": "IQG01",
+      "name_ar": "القائم",
+      "name_en": "Al-Kaim"
+    },
+    {
+      "code": "IQG01Q03",
+      "governorate_id": "IQG01",
+      "name_ar": "الرمادي",
+      "name_en": "Al-Ramadi"
+    },
+    {
+      "code": "IQG01Q04",
+      "governorate_id": "IQG01",
+      "name_ar": "الرطبة",
+      "name_en": "Al-Rutba"
+    },
+    {
+      "code": "IQG01Q05",
+      "governorate_id": "IQG01",
+      "name_ar": "عنه",
+      "name_en": "Ana"
+    },
+    {
+      "code": "IQG01Q06",
+      "governorate_id": "IQG01",
+      "name_ar": "حديثة",
+      "name_en": "Haditha"
+    },
+    {
+      "code": "IQG01Q07",
+      "governorate_id": "IQG01",
+      "name_ar": "هيت",
+      "name_en": "Heet"
+    },
+    {
+      "code": "IQG02Q01",
+      "governorate_id": "IQG02",
+      "name_ar": "ابي الخصيب",
+      "name_en": "Abu Al-Khaseeb"
+    },
+    {
+      "code": "IQG02Q02",
+      "governorate_id": "IQG02",
+      "name_ar": "البصرة",
+      "name_en": "Al-Basrah"
+    },
+    {
+      "code": "IQG02Q03",
+      "governorate_id": "IQG02",
+      "name_ar": "الفاو",
+      "name_en": "Al-Faw"
+    },
+    {
+      "code": "IQG02Q04",
+      "governorate_id": "IQG02",
+      "name_ar": "المدينة",
+      "name_en": "Al-Midaina"
+    },
+    {
+      "code": "IQG02Q05",
+      "governorate_id": "IQG02",
+      "name_ar": "القرنة",
+      "name_en": "Al-Qurna"
+    },
+    {
+      "code": "IQG02Q06",
+      "governorate_id": "IQG02",
+      "name_ar": "الزبير",
+      "name_en": "Al-Zubair"
+    },
+    {
+      "code": "IQG02Q07",
+      "governorate_id": "IQG02",
+      "name_ar": "شط العرب",
+      "name_en": "Shat Al-Arab"
+    },
+    {
+      "code": "IQG03Q01",
+      "governorate_id": "IQG03",
+      "name_ar": "الخضر",
+      "name_en": "Al-Khidhir"
+    },
+    {
+      "code": "IQG03Q02",
+      "governorate_id": "IQG03",
+      "name_ar": "الرميثة",
+      "name_en": "Al-Rumaitha"
+    },
+    {
+      "code": "IQG03Q03",
+      "governorate_id": "IQG03",
+      "name_ar": "السلمان",
+      "name_en": "Al-Salman"
+    },
+    {
+      "code": "IQG03Q04",
+      "governorate_id": "IQG03",
+      "name_ar": "السماوة",
+      "name_en": "Al-Samawa"
+    },
+    {
+      "code": "IQG04Q01",
+      "governorate_id": "IQG04",
+      "name_ar": "الكوفة",
+      "name_en": "Al-Kufa"
+    },
+    {
+      "code": "IQG04Q02",
+      "governorate_id": "IQG04",
+      "name_ar": "المناذرة",
+      "name_en": "Al-Manathera"
+    },
+    {
+      "code": "IQG04Q03",
+      "governorate_id": "IQG04",
+      "name_ar": "النجف",
+      "name_en": "Al-Najaf"
+    },
+    {
+      "code": "IQG05Q01",
+      "governorate_id": "IQG05",
+      "name_ar": "عفك",
+      "name_en": "Afaq"
+    },
+    {
+      "code": "IQG05Q02",
+      "governorate_id": "IQG05",
+      "name_ar": "الديوانية",
+      "name_en": "Al-Diwaniya"
+    },
+    {
+      "code": "IQG05Q03",
+      "governorate_id": "IQG05",
+      "name_ar": "الحمزة",
+      "name_en": "Al-Hamza"
+    },
+    {
+      "code": "IQG05Q04",
+      "governorate_id": "IQG05",
+      "name_ar": "الشامية",
+      "name_en": "Al-Shamiya"
+    },
+    {
+      "code": "IQG06Q01",
+      "governorate_id": "IQG06",
+      "name_ar": "السليمانية",
+      "name_en": "Al-Sulaymaniyah"
+    },
+    {
+      "code": "IQG06Q02",
+      "governorate_id": "IQG06",
+      "name_ar": "جمجمال",
+      "name_en": "Chamchamal"
+    },
+    {
+      "code": "IQG06Q03",
+      "governorate_id": "IQG06",
+      "name_ar": "دربندخان",
+      "name_en": "Derbendikhan"
+    },
+    {
+      "code": "IQG06Q04",
+      "governorate_id": "IQG06",
+      "name_ar": "دوكان",
+      "name_en": "Dokan"
+    },
+    {
+      "code": "IQG06Q05",
+      "governorate_id": "IQG06",
+      "name_ar": "حلبجة",
+      "name_en": "Halabcha"
+    },
+    {
+      "code": "IQG06Q06",
+      "governorate_id": "IQG06",
+      "name_ar": "كلار",
+      "name_en": "Kalar"
+    },
+    {
+      "code": "IQG06Q07",
+      "governorate_id": "IQG06",
+      "name_ar": "بنجوين",
+      "name_en": "Panjwin"
+    },
+    {
+      "code": "IQG06Q08",
+      "governorate_id": "IQG06",
+      "name_ar": "بشدر",
+      "name_en": "Pshdar"
+    },
+    {
+      "code": "IQG06Q09",
+      "governorate_id": "IQG06",
+      "name_ar": "رانية",
+      "name_en": "Rania"
+    },
+    {
+      "code": "IQG06Q10",
+      "governorate_id": "IQG06",
+      "name_ar": "شهربازار",
+      "name_en": "Sharbazher"
+    },
+    {
+      "code": "IQG07Q01",
+      "governorate_id": "IQG07",
+      "name_ar": "الهاشمية",
+      "name_en": "Al-Hashimiya"
+    },
+    {
+      "code": "IQG07Q02",
+      "governorate_id": "IQG07",
+      "name_ar": "الحلة",
+      "name_en": "Al-Hilla"
+    },
+    {
+      "code": "IQG07Q03",
+      "governorate_id": "IQG07",
+      "name_ar": "المحاويل",
+      "name_en": "Al-Mahaweel"
+    },
+    {
+      "code": "IQG07Q04",
+      "governorate_id": "IQG07",
+      "name_ar": "المسيب",
+      "name_en": "Al-Mussyab"
+    },
+    {
+      "code": "IQG08Q01",
+      "governorate_id": "IQG08",
+      "name_ar": "الاعظمية",
+      "name_en": "Al-Adhamiya"
+    },
+    {
+      "code": "IQG08Q02",
+      "governorate_id": "IQG08",
+      "name_ar": "الكاظمية",
+      "name_en": "Al-Kadhmiyah"
+    },
+    {
+      "code": "IQG08Q03",
+      "governorate_id": "IQG08",
+      "name_ar": "الكرخ",
+      "name_en": "Al-Karkh"
+    },
+    {
+      "code": "IQG08Q04",
+      "governorate_id": "IQG08",
+      "name_ar": "المدائن",
+      "name_en": "Al-Mada'in"
+    },
+    {
+      "code": "IQG08Q05",
+      "governorate_id": "IQG08",
+      "name_ar": "المحمودية",
+      "name_en": "Al-Mahmoudiya"
+    },
+    {
+      "code": "IQG08Q06",
+      "governorate_id": "IQG08",
+      "name_ar": "الرصافة",
+      "name_en": "Al-Risafa"
+    },
+    {
+      "code": "IQG08Q07",
+      "governorate_id": "IQG08",
+      "name_ar": "الثورة",
+      "name_en": "Al-Thawra"
+    },
+    {
+      "code": "IQG09Q01",
+      "governorate_id": "IQG09",
+      "name_ar": "العمادية",
+      "name_en": "Al-Amadiya"
+    },
+    {
+      "code": "IQG09Q02",
+      "governorate_id": "IQG09",
+      "name_ar": "دهوك",
+      "name_en": "Duhok"
+    },
+    {
+      "code": "IQG09Q03",
+      "governorate_id": "IQG09",
+      "name_ar": "سميل",
+      "name_en": "Sumail"
+    },
+    {
+      "code": "IQG09Q04",
+      "governorate_id": "IQG09",
+      "name_ar": "زاخو",
+      "name_en": "Zakho"
+    },
+    {
+      "code": "IQG10Q01",
+      "governorate_id": "IQG10",
+      "name_ar": "الخالص",
+      "name_en": "Al-Khalis"
+    },
+    {
+      "code": "IQG10Q02",
+      "governorate_id": "IQG10",
+      "name_ar": "المقدادية",
+      "name_en": "Al-Muqdadiya"
+    },
+    {
+      "code": "IQG10Q03",
+      "governorate_id": "IQG10",
+      "name_ar": "مندلي",
+      "name_en": "Baladruz"
+    },
+    {
+      "code": "IQG10Q04",
+      "governorate_id": "IQG10",
+      "name_ar": "بعقوبة",
+      "name_en": "Baquba"
+    },
+    {
+      "code": "IQG10Q05",
+      "governorate_id": "IQG10",
+      "name_ar": "خانقين",
+      "name_en": "Khanaqin"
+    },
+    {
+      "code": "IQG10Q06",
+      "governorate_id": "IQG10",
+      "name_ar": "كفري",
+      "name_en": "Kifri"
+    },
+    {
+      "code": "IQG11Q01",
+      "governorate_id": "IQG11",
+      "name_ar": "الزيبار",
+      "name_en": "Al-Zibar"
+    },
+    {
+      "code": "IQG11Q02",
+      "governorate_id": "IQG11",
+      "name_ar": "اربيل",
+      "name_en": "Erbil"
+    },
+    {
+      "code": "IQG11Q03",
+      "governorate_id": "IQG11",
+      "name_ar": "كويسنجق",
+      "name_en": "Koysinjaq"
+    },
+    {
+      "code": "IQG11Q04",
+      "governorate_id": "IQG11",
+      "name_ar": "مخمور",
+      "name_en": "Makhmour"
+    },
+    {
+      "code": "IQG11Q05",
+      "governorate_id": "IQG11",
+      "name_ar": "راوندوز",
+      "name_en": "Rawanduz"
+    },
+    {
+      "code": "IQG11Q06",
+      "governorate_id": "IQG11",
+      "name_ar": "شقلاوة",
+      "name_en": "Shaqlawa"
+    },
+    {
+      "code": "IQG12Q01",
+      "governorate_id": "IQG12",
+      "name_ar": "عين التمر",
+      "name_en": "Ain Al-Tamur"
+    },
+    {
+      "code": "IQG12Q02",
+      "governorate_id": "IQG12",
+      "name_ar": "الهندية",
+      "name_en": "Al-Hindiya"
+    },
+    {
+      "code": "IQG12Q03",
+      "governorate_id": "IQG12",
+      "name_ar": "كربلاء",
+      "name_en": "Kerbela"
+    },
+    {
+      "code": "IQG13Q01",
+      "governorate_id": "IQG13",
+      "name_ar": "الحويجة",
+      "name_en": "Al-Hawiga"
+    },
+    {
+      "code": "IQG13Q02",
+      "governorate_id": "IQG13",
+      "name_ar": "داقوق",
+      "name_en": "Daquq"
+    },
+    {
+      "code": "IQG13Q03",
+      "governorate_id": "IQG13",
+      "name_ar": "دبس",
+      "name_en": "Dibis"
+    },
+    {
+      "code": "IQG13Q04",
+      "governorate_id": "IQG13",
+      "name_ar": "كركوك",
+      "name_en": "Kirkuk"
+    },
+    {
+      "code": "IQG14Q01",
+      "governorate_id": "IQG14",
+      "name_ar": "العمارة",
+      "name_en": "Al-Amara"
+    },
+    {
+      "code": "IQG14Q02",
+      "governorate_id": "IQG14",
+      "name_ar": "علي الغربي",
+      "name_en": "Ali Al-Gharbi"
+    },
+    {
+      "code": "IQG14Q03",
+      "governorate_id": "IQG14",
+      "name_ar": "الكحلاء",
+      "name_en": "Al-Kahla"
+    },
+    {
+      "code": "IQG14Q04",
+      "governorate_id": "IQG14",
+      "name_ar": "الميمونة",
+      "name_en": "Al-Maimouna"
+    },
+    {
+      "code": "IQG14Q05",
+      "governorate_id": "IQG14",
+      "name_ar": "المجر الكبير",
+      "name_en": "Al-Mejar Al-Kabir"
+    },
+    {
+      "code": "IQG14Q06",
+      "governorate_id": "IQG14",
+      "name_ar": "قلعة صالح",
+      "name_en": "Qalat Saleh"
+    },
+    {
+      "code": "IQG15Q01",
+      "governorate_id": "IQG15",
+      "name_ar": "عقرة",
+      "name_en": "Aqra"
+    },
+    {
+      "code": "IQG15Q02",
+      "governorate_id": "IQG15",
+      "name_ar": "البعاج",
+      "name_en": "Al-Baaj"
+    },
+    {
+      "code": "IQG15Q03",
+      "governorate_id": "IQG15",
+      "name_ar": "الحمدانية",
+      "name_en": "Al-Hamdaniya"
+    },
+    {
+      "code": "IQG15Q04",
+      "governorate_id": "IQG15",
+      "name_ar": "الحضر",
+      "name_en": "Al-Hatra"
+    },
+    {
+      "code": "IQG15Q05",
+      "governorate_id": "IQG15",
+      "name_ar": "الموصل",
+      "name_en": "Al-Mosul"
+    },
+    {
+      "code": "IQG15Q06",
+      "governorate_id": "IQG15",
+      "name_ar": "الشيخان",
+      "name_en": "Al-Shikhan"
+    },
+    {
+      "code": "IQG15Q07",
+      "governorate_id": "IQG15",
+      "name_ar": "سنجار",
+      "name_en": "Sinjar"
+    },
+    {
+      "code": "IQG15Q08",
+      "governorate_id": "IQG15",
+      "name_ar": "تلعفر",
+      "name_en": "Telafar"
+    },
+    {
+      "code": "IQG15Q09",
+      "governorate_id": "IQG15",
+      "name_ar": "تلكيف",
+      "name_en": "Tilkaef"
+    },
+    {
+      "code": "IQG16Q01",
+      "governorate_id": "IQG16",
+      "name_ar": "الدور",
+      "name_en": "Al-Daur"
+    },
+    {
+      "code": "IQG16Q02",
+      "governorate_id": "IQG16",
+      "name_ar": "الشرقاط",
+      "name_en": "Al-Shirqat"
+    },
+    {
+      "code": "IQG16Q03",
+      "governorate_id": "IQG16",
+      "name_ar": "بيجي",
+      "name_en": "Beygee"
+    },
+    {
+      "code": "IQG16Q04",
+      "governorate_id": "IQG16",
+      "name_ar": "بلد",
+      "name_en": "Balad"
+    },
+    {
+      "code": "IQG16Q05",
+      "governorate_id": "IQG16",
+      "name_ar": "سامراء",
+      "name_en": "Samarra"
+    },
+    {
+      "code": "IQG16Q06",
+      "governorate_id": "IQG16",
+      "name_ar": "تكريت",
+      "name_en": "Tikrit"
+    },
+    {
+      "code": "IQG16Q07",
+      "governorate_id": "IQG16",
+      "name_ar": "طوز خورماتو",
+      "name_en": "Tooz Khurmato"
+    },
+    {
+      "code": "IQG17Q01",
+      "governorate_id": "IQG17",
+      "name_ar": "الجبايش",
+      "name_en": "Al-Chibayish"
+    },
+    {
+      "code": "IQG17Q02",
+      "governorate_id": "IQG17",
+      "name_ar": "الرفاعي",
+      "name_en": "Al-Rifai"
+    },
+    {
+      "code": "IQG17Q03",
+      "governorate_id": "IQG17",
+      "name_ar": "الشطرة",
+      "name_en": "Al-Shatra"
+    },
+    {
+      "code": "IQG17Q04",
+      "governorate_id": "IQG17",
+      "name_ar": "الناصرية",
+      "name_en": "Al-Nasiriya"
+    },
+    {
+      "code": "IQG17Q05",
+      "governorate_id": "IQG17",
+      "name_ar": "سوق الشيوخ",
+      "name_en": "Suq Al-Shoyokh"
+    },
+    {
+      "code": "IQG18Q01",
+      "governorate_id": "IQG18",
+      "name_ar": "الحي",
+      "name_en": "Al-Hai"
+    },
+    {
+      "code": "IQG18Q02",
+      "governorate_id": "IQG18",
+      "name_ar": "الكوت",
+      "name_en": "Al-Kut"
+    },
+    {
+      "code": "IQG18Q03",
+      "governorate_id": "IQG18",
+      "name_ar": "النعمانية",
+      "name_en": "Al-Namaniya"
+    },
+    {
+      "code": "IQG18Q04",
+      "governorate_id": "IQG18",
+      "name_ar": "الصويرة",
+      "name_en": "Al-Suwaira"
+    },
+    {
+      "code": "IQG18Q05",
+      "governorate_id": "IQG18",
+      "name_ar": "بدرة",
+      "name_en": "Badra"
+    }
+  ]
+}

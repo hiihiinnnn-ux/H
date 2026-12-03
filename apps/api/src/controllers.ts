@@ -7,11 +7,12 @@ import { z } from 'zod';
 import { Administration } from './admin';
 import { Auth } from './auth';
 import { TransportBooking } from './booking';
-import { bearer, clientIp as ip, limit, parse } from './common';
+import { bearer, clientIp as ip, fail, limit, parse } from './common';
 import { Groups } from './groups';
 import { Operator } from './operator';
 import { Documents } from './storage';
 import { pushToken, Tracking } from './tracking';
+import districtReference from './iraq-district-reference.json';
 
 const id = (value: unknown) => parse(uuid, value);
 
@@ -19,7 +20,17 @@ const id = (value: unknown) => parse(uuid, value);
 @Controller()
 export class HealthController {
   constructor(@Inject(Database) private readonly db: Database) {}
-  @Get('health') async health() { await this.db.prisma.$queryRaw`SELECT 1`; return { status: 'ok' }; }
+  @Get('health') async health() {
+    const result = await this.db.prisma.$queryRaw<{ ready: boolean }[]>`SELECT
+      to_regclass('public.socket_grants') IS NOT NULL
+      AND to_regclass('public.tickets') IS NOT NULL AS ready`.catch(() => []);
+    if (!result[0]?.ready) fail(503, 'not_ready');
+    return { status: 'ok' };
+  }
+  @Get('geography/governorates') async governorates() {
+    return (await this.db.pool.query('SELECT id,name_ar,name_en,source_uri FROM governorates WHERE verified_at IS NOT NULL ORDER BY name_ar')).rows;
+  }
+  @Get('geography/district-reference') historicalDistricts() { return districtReference; }
 }
 
 @ApiTags('Accounts') @ApiBearerAuth()

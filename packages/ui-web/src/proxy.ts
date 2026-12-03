@@ -18,7 +18,11 @@ export async function proxy(request: Request, path: string[], surface: keyof typ
   if (surface === 'web' && path[0] === 'operator' && path[1] !== 'invitations') return error(404, 'not_found');
   const host = request.headers.get('host') ?? '';
   const platformHosts = [process.env.VERCEL_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL];
-  const origin = process.env.APP_ORIGIN ??
+  const declaredOrigin = URL.parse(process.env.APP_ORIGIN ?? '');
+  const hostedProduction = process.env.VERCEL_ENV === 'production';
+  if (hostedProduction && (!declaredOrigin || declaredOrigin.protocol !== 'https:' ||
+      declaredOrigin.origin !== process.env.APP_ORIGIN || host !== declaredOrigin.host)) return error(503, 'api_unavailable');
+  const origin = declaredOrigin?.origin ??
     (host && platformHosts.includes(host) ? `https://${host}`
       : /^(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(host) && !process.env.VERCEL ? `http://${host}` : source.origin);
   if (method !== 'GET' && request.headers.get('origin') !== origin) return error(403, 'origin_mismatch');
@@ -28,8 +32,9 @@ export async function proxy(request: Request, path: string[], surface: keyof typ
   const token = cookies.match(new RegExp(`(?:^|;\\s*)${cookieName}=([A-Za-z0-9_-]{43})(?:;|$)`))?.[1];
   const backend = process.env.API_INTERNAL_URL ?? (process.env.VERCEL ? undefined : 'http://127.0.0.1:4000/v1/');
   if (!backend) return error(503, 'api_unavailable');
-  const base = new URL(backend.endsWith('/') ? backend : `${backend}/`);
-  if (process.env.VERCEL_ENV === 'production' && base.protocol !== 'https:') return error(503, 'api_unavailable');
+  const base = URL.parse(backend.endsWith('/') ? backend : `${backend}/`);
+  if (!base || (hostedProduction && (base.protocol !== 'https:' || base.pathname !== '/v1/' ||
+      base.username || base.password || base.search || base.hash || !process.env.DARB_GATEWAY_KEY))) return error(503, 'api_unavailable');
   const upstream = new URL(endpoint, base);
   upstream.search = source.search;
   const headers = new Headers({ Accept: 'application/json' });

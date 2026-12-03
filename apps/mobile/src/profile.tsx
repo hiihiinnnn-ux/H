@@ -32,6 +32,7 @@ export function Profile() {
   const labels:Record<string,string>={
     ticket_issued:t.ticketReady,trip_active:t.live,trip_completed:say('الرحلة انتهت','Trip completed'),
     trip_delayed:say('الرحلة تأخرت','Trip delayed'),trip_incident:say('تحديث عن الرحلة','Trip update'),
+    subscription_renewed:say('اشتراكك تجدّد','Subscription renewed'),
   };
   return <Screen title={t.profile}><Button quiet title={t.language} press={session.changeLocale} />
     <Notice {...a} busy={a.busy||!session.ready} />

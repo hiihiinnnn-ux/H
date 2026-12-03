@@ -251,6 +251,7 @@ function Inbox({ locale }: { locale: Locale }) {
     ticket_issued: ['تذكرتك جاهزة','Ticket issued'], trip_active: ['الباص بالطريق','Trip started'],
     trip_completed: ['انتهت الرحلة','Trip completed'], trip_delayed: ['الرحلة تأخرت','Trip delayed'],
     trip_incident: ['تحديث عن الرحلة','Trip update'],
+    subscription_renewed: ['اشتراكك تجدّد','Subscription renewed'],
   };
   return <section className="section"><h2>{pick(locale,'الإشعارات والدعوات','Notifications and invitations')}</h2>
     <button className="quiet" onClick={() => void a.run(load)}>{messages[locale].refresh}</button><Notice {...a} locale={locale} />

@@ -21,6 +21,13 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U darb -d darb_test"
           --health-interval 5s --health-timeout 3s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 10
     env:
       DATABASE_URL: postgresql://darb:ci_disposable_only@127.0.0.1:5432/darb_test
       TEST_DATABASE_URL: postgresql://darb:ci_disposable_only@127.0.0.1:5432/darb_test
@@ -45,7 +52,16 @@ jobs:
       - run: pnpm db:migrate
       - run: pnpm test
       - run: pnpm test:integration
+      - name: Restore the isolated synthetic PostgreSQL database
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash tests/infrastructure/restore.sh
       - run: pnpm build
+      - name: Verify BullMQ restarts and maintenance against Redis
+        env:
+          REDIS_CONTAINER: ${{ job.services.redis.id }}
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash tests/infrastructure/worker.sh
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

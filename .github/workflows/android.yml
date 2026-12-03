@@ -33,6 +33,6 @@ jobs:
           DARB_ANDROID_PACKAGE: ${{ vars.DARB_ANDROID_PACKAGE }}
           BUILD_PROFILE: ${{ inputs.profile }}
         run: |
-          test -n "$EXPO_TOKEN" && test -n "$EXPO_PROJECT_ID" && test -n "$EXPO_OWNER"
-          case "$EXPO_PUBLIC_API_URL" in https://*) ;; *) exit 1 ;; esac
+          test -n "$EXPO_TOKEN"
+          EAS_BUILD=true EAS_BUILD_PROFILE="$BUILD_PROFILE" pnpm exec expo config --type public > /dev/null
           npx --yes eas-cli build --platform android --profile "$BUILD_PROFILE" --non-interactive --wait

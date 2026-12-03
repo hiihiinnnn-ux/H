@@ -60,7 +60,10 @@ export class Groups {
   }
 
   async manage(actor: Actor, org: string, id: string, payload: unknown) {
-    const input = parse(z.object({ accountId: uuid, action: z.enum(['invite','approve','remove','record_cash']) }), payload);
+    const input = parse(z.discriminatedUnion('action', [
+      z.object({ accountId: uuid, action: z.enum(['invite','approve','remove','record_cash']) }),
+      z.object({ accountId: uuid, action: z.literal('renew_cash'), key: uuid, paidUntil: z.iso.datetime({ offset: true }) }),
+    ]), payload);
     return this.db.transaction(async tx => {
       await organizationAccess(tx, actor, org);
       const group = required(await one<GroupRow>(tx, `SELECT * FROM transport_groups WHERE id=$1 AND organization_id=$2 FOR UPDATE`, [id, org]));
@@ -68,16 +71,33 @@ export class Groups {
         fail(404, 'account_unavailable');
       }
       const member = await one<{ status: string }>(tx, 'SELECT status FROM group_memberships WHERE group_id=$1 AND account_id=$2', [id, input.accountId]);
-      if (input.action === 'record_cash') {
+      if (input.action === 'record_cash' || input.action === 'renew_cash') {
         if (member?.status !== 'active') fail(409, 'membership_unavailable');
-        const existing = await one(tx, 'SELECT id,starts_at,ends_at FROM subscriptions WHERE group_id=$1 AND account_id=$2 AND ends_at>now()', [id, input.accountId]);
-        if (existing) return existing;
-        const payment = required(await one<{ id: string }>(tx, `INSERT INTO payments (provider,amount_iqd,status)
-          VALUES ('cash_subscription',$1,'confirmed') RETURNING id`, [group.fare_iqd]));
+        const reference = input.action === 'renew_cash' ? `${id}:${input.accountId}:${input.key}` : null;
+        if (reference) {
+          const previous = await one(tx, `SELECT s.id,s.starts_at,s.ends_at FROM subscriptions s JOIN payments p ON p.id=s.payment_id
+            WHERE s.group_id=$1 AND s.account_id=$2 AND p.provider='cash_subscription' AND p.provider_reference=$3`,
+          [id,input.accountId,reference]);
+          if (previous) return previous;
+        }
+        const latest = await one<{ id: string; starts_at: Date; ends_at: Date; active: boolean }>(tx,
+          `SELECT id,starts_at,ends_at,ends_at>now() AS active FROM subscriptions
+            WHERE group_id=$1 AND account_id=$2 ORDER BY ends_at DESC LIMIT 1`,[id,input.accountId]);
+        if (input.action === 'renew_cash' && latest?.ends_at.getTime() !== Date.parse(input.paidUntil)) {
+          fail(409,'subscription_changed');
+        }
+        if (input.action === 'record_cash' && latest?.active) {
+          return {id:latest.id,starts_at:latest.starts_at,ends_at:latest.ends_at};
+        }
+        const payment = required(await one<{ id: string }>(tx, `INSERT INTO payments (provider,amount_iqd,status,provider_reference)
+          VALUES ('cash_subscription',$1,'confirmed',$2) RETURNING id`, [group.fare_iqd,reference]));
         const subscription = await one(tx, `INSERT INTO subscriptions (group_id,account_id,starts_at,ends_at,fare_iqd,payment_id)
-          VALUES ($1,$2,now(),now()+$3*interval '1 day',$4,$5) RETURNING id,starts_at,ends_at`,
-        [id, input.accountId, group.period_days, group.fare_iqd, payment.id]);
-        await audit(tx, actor.id, 'subscription_cash_received', id, input.accountId);
+          SELECT $1,$2,starts_at,starts_at+$3*interval '24 hours',$4,$5
+          FROM (SELECT greatest(now(),(SELECT ends_at FROM subscriptions WHERE id=$6::uuid)) AS starts_at) period
+          RETURNING id,starts_at,ends_at`,[id,input.accountId,group.period_days,group.fare_iqd,payment.id,
+          input.action === 'renew_cash' ? latest?.id ?? null : null]);
+        if (reference) await tx.query("INSERT INTO notifications (account_id,kind) VALUES ($1,'subscription_renewed')",[input.accountId]);
+        await audit(tx, actor.id, reference ? 'subscription_cash_renewed' : 'subscription_cash_received', id, input.accountId);
         return subscription;
       }
       if (input.action === 'approve' && member?.status !== 'active') {

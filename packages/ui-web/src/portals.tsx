@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { currency, dateTime, messages, type Locale } from '@darb/shared';
 import { Account } from './account';
 import { api, downloadCsv, Empty, Field, form, Notice, pick, Shell, useActions, useActor, value } from './common';
@@ -10,6 +10,7 @@ type Row = Record<string, Value>;
 type Organization = { id: string; name: string; status: string; roles: string[] };
 type Dashboard = {
   organization: Organization; stops: Row[]; vehicles: Row[]; drivers: Row[]; routes: Row[]; trips: Row[];
+  governorates: Row[];
   groups: Row[]; schedules: Row[]; payments: Row[]; complaints: Row[]; documents: Row[]; people: Row[]; reviews: Row[];
 };
 type AdminReview = { id: string; name: string; status: string; documents: { id:string;name:string;expires_at:string|null }[] };
@@ -84,6 +85,7 @@ export function OperatorPortal({ locale, view }: { locale: Locale; view: string[
 }
 
 function OperatorDashboard({ data, locale, reload }: { data: Dashboard; locale: Locale; reload: () => Promise<void> }) {
+  const renewalKeys = useRef(new Map<string,string>());
   const t = messages[locale]; const a = useActions(locale);
   const path = `operator/organizations/${data.organization.id}`;
   const [layout, setLayout] = useState([1,2,3,4]);
@@ -120,14 +122,16 @@ function OperatorDashboard({ data, locale, reload }: { data: Dashboard; locale: 
     </> },
     { title: l('المحطات','Stops'), body: <>
       <form className="form-grid" onSubmit={event => { const f = form(event); void call('stops',{
-        nameAr:value(f,'ar'), nameEn:value(f,'en'), kind:value(f,'kind'),
+        nameAr:value(f,'ar'), nameEn:value(f,'en'), kind:value(f,'kind'), governorateId:value(f,'governorate') || undefined,
         latitude:value(f,'lat') ? Number(value(f,'lat')) : undefined, longitude:value(f,'lon') ? Number(value(f,'lon')) : undefined,
       }); }}>
         {field(l('الاسم بالعربية','Arabic name'),'ar')}{field(l('الاسم بالإنجليزية','English name'),'en')}
+        {fieldSelect(l('المحافظة','Governorate'),'governorate',data.governorates,locale==='ar'?'name_ar':'name_en',true)}
         <Field label={l('النوع','Type')}><select name="kind"><option value="stop">{l('نقطة توقف','Stop')}</option><option value="terminal">{l('محطة','Terminal')}</option></select></Field>
         <Field label={l('خط العرض','Latitude')}><input type="number" name="lat" min="-90" max="90" step="any" /></Field>
         <Field label={l('خط الطول','Longitude')}><input type="number" name="lon" min="-180" max="180" step="any" /></Field><button>{t.save}</button>
-      </form><Rows rows={data.stops} cols={[[locale === 'ar' ? 'name_ar' : 'name_en',t.name]]} locale={locale} />
+      </form><Rows rows={data.stops} cols={[[locale === 'ar' ? 'name_ar' : 'name_en',t.name],
+        [locale === 'ar' ? 'governorate_ar' : 'governorate_en',l('المحافظة','Governorate')]]} locale={locale} />
     </> },
     { title: l('المركبات وتوزيع المقاعد','Vehicles and seat layouts'), body: <>
       <form onSubmit={event => { const f = form(event); void call('vehicles',{ label:value(f,'label'),plate:value(f,'plate'),
@@ -215,6 +219,18 @@ function OperatorDashboard({ data, locale, reload }: { data: Dashboard; locale: 
           {field(l('الأجرة بالدينار','Fare in IQD'),'fareIqd','number')}<button>{t.save}</button></form>
         {data.groups.map(row=><button key={String(row.id)} className="quiet" onClick={()=>void a.run(()=>rosterLoad(String(row.id)))}>{row.name}</button>)}
         {roster && <><Rows rows={roster.members} cols={[[ 'display_name',t.name ],['account_id',l('معرّف الحساب','Account ID')],['status',l('الحالة','Status')],['paid_until',l('مدفوع إلى','Paid through')]]} locale={locale} />
+          {roster.members.filter(member => member.status === 'active' && member.paid_until).map(member => <button
+            className="quiet" key={String(member.account_id)} onClick={() => void a.run(async () => {
+              if (!window.confirm(l('هل استلمت مبلغ التجديد نقداً؟','Have you received the renewal payment in cash?'))) return;
+              const scope = `${roster.id}:${member.account_id}:${member.paid_until}`;
+              const key = renewalKeys.current.get(scope) ?? crypto.randomUUID();
+              renewalKeys.current.set(scope,key);
+              await api(`${path}/groups/${roster.id}`,'POST',{
+                accountId: member.account_id, action:'renew_cash', key, paidUntil: member.paid_until,
+              });
+              renewalKeys.current.delete(scope);
+              await rosterLoad(roster.id);
+            })}>{l('تجديد نقدي','Renew with cash')} · {member.display_name}</button>)}
           <form onSubmit={event=>{ const f=form(event); void a.run(async()=>{
             await api(`${path}/groups/${roster.id}`,'POST',{accountId:value(f,'accountId'),action:value(f,'action')}); await rosterLoad(roster.id);
           }); }}>{field(l('معرّف الحساب','Account ID'),'accountId')}

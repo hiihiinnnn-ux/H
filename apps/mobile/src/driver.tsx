@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { AppState, Linking, StyleSheet, View } from 'react-native';
+import NetInfo from '@react-native-community/netinfo';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Location from 'expo-location';
 import * as Picker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { baghdadDay, uuid } from '@darb/shared';
 import { api } from './session';
-import { queueGps, startGps, stopGps } from './gps';
+import { activeGpsMode, queueGps, startGps, stopGps } from './gps';
 import { Button, Card, Copy, Input, Notice, Screen, useRun, useUi } from './ui';
 
 type DriverTrip={id:string;status:string;name:string;operator:string;departure_at:string;group_id:string|null};
@@ -26,6 +27,20 @@ export function Driver() {
   const load=async()=>setItems(await api('driver/trips'));
   const open=async(value:DriverTrip)=>{setTrip(value);setDetail(await api(`driver/trips/${value.id}`));};
   useEffect(()=>{void a.run(load);},[]);
+  useEffect(() => {
+    if (trip?.status !== 'active') { setShare(undefined); return; }
+    let active = true;
+    const refresh = () => void activeGpsMode(trip.id).then(mode => { if (active) setShare(mode); }).catch(() => undefined);
+    refresh();
+    const resume = AppState.addEventListener('change', next => { if (next === 'active') refresh(); });
+    let connected = true;
+    const cancel = NetInfo.addEventListener(state => {
+      const available = state.isConnected !== false && state.isInternetReachable !== false;
+      if (available && !connected) void queueGps([]).catch(() => undefined);
+      connected = available;
+    });
+    return () => { active = false; resume.remove(); cancel(); };
+  }, [trip?.id,trip?.status]);
   useEffect(()=>{
     if(share!=='foreground'&&share!=='background')return;
     let open=true;let watch:Location.LocationSubscription|undefined;
@@ -67,6 +82,7 @@ export function Driver() {
         {share&&<Copy>{share==='background'?say('مشاركة الموقع مفعّلة في الخلفية.','Background location sharing is on.')
           :share==='foreground'?say('المشاركة تعمل والشاشة مفتوحة.','Location is shared while this screen is open.')
           :say('اسمح بالوصول للموقع من إعدادات الجهاز.','Allow location access in your device settings.')}</Copy>}
+        {share==='denied'&&<Button quiet title={say('افتح إعدادات الجهاز','Open device settings')} press={()=>void a.run(()=>Linking.openSettings())} />}
         {(share==='background'||share==='foreground')&&<Button quiet title={say('أوقف مشاركة الموقع','Stop sharing location')}
           disabled={!parked} press={()=>void a.run(async()=>{await stopGps();setShare(undefined);})} />}
         <Button quiet title={say('أنه الرحلة','End trip')} disabled={!parked||a.busy} press={()=>void a.run(async()=>{
