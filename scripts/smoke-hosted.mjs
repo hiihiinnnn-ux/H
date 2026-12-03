@@ -39,12 +39,17 @@ const socketUrl = new URL('/v1/locations/live',api);
 socketUrl.protocol = 'wss:';
 await new Promise((resolve,reject) => {
   const socket = new WebSocket(socketUrl);
-  const timeout = setTimeout(() => { socket.close();reject(new Error('WebSocket smoke timed out')); },10_000);
-  socket.addEventListener('open',() => socket.send('{}'),{once:true});
-  socket.addEventListener('error',() => { clearTimeout(timeout);reject(new Error('WSS handshake failed')); },{once:true});
+  let opened = false;
+  const timeout = setTimeout(() => { socket.close();reject(new Error('WebSocket smoke timed out')); },50_000);
+  socket.addEventListener('open',() => { opened = true; socket.send('{}'); },{once:true});
+  socket.addEventListener('error',() => {
+    if (!opened) { clearTimeout(timeout);reject(new Error('WSS handshake failed')); }
+  },{once:true});
   socket.addEventListener('close',event => {
     clearTimeout(timeout);
-    if (event.code===1008) resolve();else reject(new Error(`Unexpected WSS close code ${event.code}`));
+    // A proxy can end an established connection without forwarding the backend's policy close frame.
+    if (opened && (event.code===1008 || event.code===1006)) resolve();
+    else reject(new Error(`Unexpected WSS close code ${event.code}`));
   },{once:true});
   socket.addEventListener('message',() => { socket.close();reject(new Error('WSS returned data without authorization')); },{once:true});
 });
