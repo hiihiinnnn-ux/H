@@ -11,6 +11,7 @@
     "test": "tsx --tsconfig apps/api/tsconfig.json --test tests/unit/*.test.ts",
     "test:integration": "tsx --tsconfig apps/api/tsconfig.json --test tests/integration/*.test.ts",
     "test:e2e": "playwright test",
+    "seed:academic:babil": "tsx --tsconfig apps/api/tsconfig.json apps/api/src/seed-academic-babil.ts",
     "db:generate": "pnpm --filter @darb/database generate",
     "db:migrate": "pnpm --filter @darb/database migrate",
     "db:validate": "pnpm --filter @darb/database validate"

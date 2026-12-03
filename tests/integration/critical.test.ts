@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
-import { baghdadDay, type Booking, type Credentials, type Ticket } from '../../packages/shared/src';
+import { baghdadDay, queryString, type BabilPilot, type Booking, type Credentials, type Group, type Place, type Seat, type Ticket, type Trip } from '../../packages/shared/src';
 import { createApi } from '../../apps/api/src/app';
+import { babil } from '../../apps/api/src/babil';
+import { seedBabil } from '../../apps/api/src/babil-seed';
 import { seal } from '../../apps/api/src/crypto';
 import { reconcileElectronicEvent, type ElectronicPaymentProvider, type PaymentEvent } from '../../apps/api/src/payments';
 import { cleanup, materializeTrips } from '../../apps/worker/src/maintenance';
@@ -60,6 +62,64 @@ before(async()=>{
   base=await runtime.app.getUrl();
 });
 after(async()=>{ if(runtime)await runtime.close(); });
+
+test('Babil pilot seeds once, restricts discovery and booking, and verifies real boarding', async () => {
+  const passwords = { owner: `${password} owner`, driver: `${password} driver`, passenger: `${password} passenger` };
+  const [first, retry] = await Promise.all([seedBabil(runtime.db, passwords), seedBabil(runtime.db, passwords)]);
+  assert.equal(first, retry);
+  const login = async (role: keyof typeof passwords) => (await ok<Credentials>('auth/login', 'POST', {
+    email: `${role}.babil@academic.darb.invalid`, password: passwords[role], device: 'Babil integration test',
+  })).token;
+  const [passenger, owner, driver] = await Promise.all([login('passenger'),login('owner'),login('driver')]);
+  const outside = await account('babil-outsider');
+  const {pilot} = await ok<{pilot:BabilPilot}>('trips/academic-babil','GET',undefined,passenger);
+  assert.equal(pilot.day, first);
+  assert.equal(pilot.fare_iqd, 2000);
+  assert.equal(new Date(pilot.departure_at).toISOString().slice(11,16), '04:30');
+  assert.equal((await request('trips/academic-babil')).status, 401);
+  assert.deepEqual(await ok('trips/academic-babil','GET',undefined,outside.token), {pilot:null});
+  assert.ok(!(await ok<Place[]>('stops')).some(stop => stop.id === pilot.origin.id));
+  assert.ok((await ok<Place[]>('stops','GET',undefined,passenger)).some(stop => stop.id === pilot.origin.id));
+  const segment = {from:pilot.origin.id,to:pilot.destination.id};
+  const search = `trips?${queryString({...segment,date:pilot.day})}`;
+  const inventory = `trips/${pilot.id}/seats?${queryString(segment)}`;
+  assert.deepEqual(await ok(search,'GET',undefined,outside.token), []);
+  assert.equal((await request(inventory,'GET',undefined,outside.token)).status, 404);
+  const trips = await ok<Trip[]>(search,'GET',undefined,passenger);
+  assert.equal(trips.length, 1);
+  assert.equal(trips[0]?.available, 24);
+  const seats = await ok<Seat[]>(inventory,'GET',undefined,passenger);
+  const payload = {...segment,tripId:pilot.id,seat:seats[0]?.label,key:randomUUID()};
+  assert.equal((await request('bookings/hold','POST',payload,outside.token)).status, 404);
+  const held = await ok<Booking>('bookings/hold','POST',payload,passenger);
+  const confirmed = await ok<Booking>(`bookings/${held.id}/confirm`,'POST',undefined,passenger);
+  assert.equal(confirmed.status, 'confirmed');
+  const ticket = await ok<Ticket>(`bookings/${held.id}/ticket`,'GET',undefined,passenger);
+  assert.equal((await request(`bookings/${held.id}/ticket`,'GET',undefined,outside.token)).status, 404);
+  assert.ok(!(await ok<Group[]>('groups')).some(group => group.id === babil.group));
+  assert.equal((await request(`groups/${babil.group}/join`,'POST',undefined,outside.token)).status, 404);
+  assert.deepEqual(await ok(`groups/${babil.group}/join`,'POST',undefined,passenger), {status:'active'});
+  const group = await ok<{stops:Place[];trips:unknown[]}>(`groups/${babil.group}`,'GET',undefined,passenger);
+  assert.deepEqual(group.stops.map(stop => stop.id), [babil.hillah,babil.university]);
+  assert.ok(group.trips.length);
+  const operated = await ok<{trips:{id:string;reservations:number}[]}>(`operator/organizations/${babil.organization}`,'GET',undefined,owner);
+  assert.equal(Number(operated.trips.find(row => row.id === pilot.id)?.reservations), 1);
+  assert.equal((await request('admin/review','POST',{reason:'Unauthorized academic actor'},owner)).status, 403);
+  const regulator = await privileged('babil-reviewer', 'regulatory');
+  const regulation = await ok<{operations:unknown[]}>('admin/review','POST',{reason:'Controlled academic pilot audit'},regulator.login.token);
+  assert.ok(regulation.operations.length);
+  const assigned = await ok<{manifest:{id:string}[]}>(`driver/trips/${pilot.id}`,'GET',undefined,driver);
+  assert.deepEqual(assigned.manifest.map(record => record.id), [held.id]);
+  // Advance this fixture to the existing start window in the disposable database.
+  await runtime.db.pool.query("UPDATE trips SET departure_at=now()+interval '10 minutes' WHERE id=$1", [pilot.id]);
+  await ok(`driver/trips/${pilot.id}/start`,'POST',undefined,driver);
+  try {
+    await ok(`driver/trips/${pilot.id}/scan`,'POST',{qr:ticket.qr,receivedPayment:true},driver);
+    assert.equal((await request(`driver/trips/${pilot.id}/scan`,'POST',{qr:ticket.qr,receivedPayment:true},driver)).status, 409);
+  } finally {
+    await ok(`driver/trips/${pilot.id}/end`,'POST',undefined,driver);
+  }
+});
 
 test('health, OpenAPI, input validation, credentials and revocation',async()=>{
   assert.deepEqual(await ok('health'),{status:'ok'});

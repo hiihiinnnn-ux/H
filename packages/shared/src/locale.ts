@@ -2,7 +2,7 @@ export const brand = {
   name: 'DARB', ar: 'درب', en: 'DARB', slogan: { ar: 'طريقك يبدأ من هنا', en: 'Find your next bus' },
   logo: '/icon.png', icon: './assets/icon.png', contact: null, legal: null,
   colors: { red: '#D62839', charcoal: '#202124', gray: '#777B83', light: '#F4F4F5', dark: '#111214', white: '#FFFFFF' },
-  typography: { web: 'Tahoma, Arial, sans-serif', native: 'System' },
+  typography: { web: '"IBM Plex Sans Arabic", Tahoma, Arial, sans-serif', native: 'System' },
 } as const;
 
 export type Locale = 'ar' | 'en';

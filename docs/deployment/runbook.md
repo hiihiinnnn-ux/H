@@ -47,6 +47,7 @@ Keep DARB resources dedicated even when the owner uses the same provider account
 | `GOOGLE_SERVICES_JSON`, `EXPO_PUSH_ACCESS_TOKEN` | EAS file env and worker | FCM app config and Expo push authorization |
 | `EXPO_TOKEN` | GitHub Android workflow | Protected EAS authentication secret |
 | `DARB_ANDROID_RELEASE` | Passenger web server | Owner-approved JSON with `url`, `applicationId`, `version`, `sha256`, `signingSha256`. Set `applicationId` to `com.darb.transport` and use the verified HTTPS Expo APK artifact URL. |
+| `DARB_PASSENGER_ORIGIN`, `DARB_OPERATOR_ORIGIN`, `DARB_ADMIN_ORIGIN` | Passenger web server | Optional HTTPS origin overrides for the unified homepage. Defaults use the three dedicated academic aliases. |
 
 Use credential stores for secrets and verified EAS production environment settings for cloud bundling. Browser clients receive no provider or database credentials. Configure exports and OAuth integrations only after owner approval.
 
@@ -62,6 +63,19 @@ Use credential stores for secrets and verified EAS production environment settin
 Run `node scripts/smoke-hosted.mjs` once after deployment with `DARB_API_ORIGIN`, `DARB_WEB_ORIGIN`, `DARB_OPERATOR_ORIGIN` and `DARB_ADMIN_ORIGIN`. The smoke verifies HTTPS, readiness, OpenAPI, RTL, routing to the shared backend and browser/WebSocket authorization boundaries. Verify revisions separately using each provider’s deploy record. Use a scoped synthetic passenger and authorized driver to exercise a real test grant in an isolated evaluation session.
 
 Service rollback uses the previous application version only when it remains compatible with the migrated schema. Preserve payment, boarding and audit history and follow the disaster recovery procedure when database rollback would be necessary.
+
+## Babil academic pilot
+
+Deploy and verify the Babil access checks in the API before seeding any hosted data. Use an isolated `_test` database for rehearsal, then check the dedicated academic Neon project and database in the provider console. The seed requires a direct maintenance connection and exact target assertions. Inject the following into one protected shell and run `pnpm seed:academic:babil` from the checkout root.
+
+- `DARB_BABIL_DATABASE_URL`, `DARB_BABIL_DATABASE_HOST`, and `DARB_BABIL_DATABASE_NAME` select the dedicated direct PostgreSQL target.
+- `DARB_BABIL_OWNER_PASSWORD`, `DARB_BABIL_DRIVER_PASSWORD`, and `DARB_BABIL_PASSENGER_PASSWORD` supply separate synthetic passwords of 24 to 128 characters. Keep them in the owner's credential store. Use the same values for an idempotent rerun. The seed preserves existing passwords and membership decisions.
+
+The synthetic account emails are `owner.babil@academic.darb.invalid`, `driver.babil@academic.darb.invalid`, and `passenger.babil@academic.darb.invalid`. They carry no platform grants, correspond to no real inboxes, and have no recovery delivery. Transfer the passwords privately to the authorized owner. Use an existing MFA-protected administrative account for regulatory review.
+
+The seed links the Hillah and University of Babylon academic stops to verified Babil governorate `IQG07`. The stops have no coordinates or district assignments. The bookable line uses a 24-seat bus at 07:30 Baghdad time, 2,000 IQD, and pay on boarding. The seeded passenger can sign in, select the academic trip from the home screen, book, open the ticket, and accept the invitation to the separate recurring transport group. The owner can view the reservation in the trip table. Driver boarding remains subject to the existing start window, assignment, and ticket verification. Group trips use a 14:30 outbound slot starting the following day to avoid double-scheduling the same vehicle.
+
+The passenger homepage uses IBM Plex Sans Arabic under the SIL Open Font License. The webfonts come from the IBM Plex repository at `ba3013d72a8419a22c758cc51c44e04ac7ea565b`. The license ships with the assets. The coach photograph is generated illustration for the homepage.
 
 ## Local worker
 

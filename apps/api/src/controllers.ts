@@ -59,12 +59,20 @@ export class AuthController {
 export class BookingController {
   constructor(@Inject(Auth) private readonly auth: Auth, @Inject(TransportBooking) private readonly booking: TransportBooking,
     @Inject(Database) private readonly db: Database) {}
-  @Get('stops') async stops(@Req() r: Request) { await limit(this.db.pool, `stops:${ip(r)}`, 240, 60); return this.booking.stops(); }
+  @Get('stops') async stops(@Req() r: Request) {
+    await limit(this.db.pool, `stops:${ip(r)}`, 240, 60);
+    return this.booking.stops(await this.auth.actor(bearer(r), false));
+  }
   @Get('trips') async trips(@Req() r: Request, @Query() query: unknown) {
-    await limit(this.db.pool, `search:${ip(r)}`, 240, 60); return this.booking.discover(query);
+    await limit(this.db.pool, `search:${ip(r)}`, 240, 60); return this.booking.discover(query, await this.auth.actor(bearer(r), false));
+  }
+  @Get('trips/academic-babil') @ApiBearerAuth() async pilot(@Req() r: Request) {
+    await limit(this.db.pool, `pilot:${ip(r)}`, 120, 60);
+    return { pilot: await this.booking.pilot(await this.auth.require(r, true)) };
   }
   @Get('trips/:id/seats') async seats(@Req() r: Request, @Param('id') trip: string, @Query() query: unknown) {
-    await limit(this.db.pool, `seats:${ip(r)}`, 240, 60); return this.booking.seats(id(trip), query);
+    await limit(this.db.pool, `seats:${ip(r)}`, 240, 60);
+    return this.booking.seats(id(trip), query, await this.auth.actor(bearer(r), false));
   }
   @Get('bookings') @ApiBearerAuth() async list(@Req() r: Request) { return this.booking.list(await this.auth.require(r)); }
   @Post('bookings/hold') @ApiBearerAuth() async hold(@Req() r: Request, @Body() body: unknown) { return this.booking.hold(await this.auth.require(r, true), body); }

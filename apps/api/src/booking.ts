@@ -1,9 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Database, one, type Sql } from '@darb/database';
-import { type Actor, type Booking, type Ticket, holdSeat, searchTrips, segment, uuid } from '@darb/shared';
+import { type Actor, type BabilPilot, type Booking, type Ticket, holdSeat, searchTrips, segment, uuid } from '@darb/shared';
 import { z } from 'zod';
 import { databaseCode, fail, limit, parse, required, sha256 } from './common';
 import { collectBoardingFare, recordBoardingReceivable } from './payments';
+import { babil } from './babil';
 
 const bookingDetails = `SELECT b.id,b.trip_id,b.status,b.seat_label,b.fare_iqd,b.expires_at,
   t.departure_at + rs1.offset_minutes * interval '1 minute' AS departure_at, o.name AS operator,
@@ -24,6 +25,9 @@ const eligible = `t.status='published' AND t.group_id IS NULL AND o.status='veri
   AND EXISTS (SELECT 1 FROM drivers ed JOIN accounts ea ON ea.id=ed.account_id
     WHERE (ed.organization_id,ed.account_id)=(t.organization_id,t.driver_id)
     AND ed.verification_status='verified' AND ea.suspended_at IS NULL)`;
+// IDs come from the fixed synthetic scenario. Ordinary route eligibility is unchanged.
+const academicAccess = (parameter: number) =>
+  `AND (t.organization_id <> '${babil.organization}'::uuid OR $${parameter}::uuid IS NOT DISTINCT FROM '${babil.passenger}'::uuid)`;
 
 type HoldTrip = { id: string; route_id: string; vehicle_id: string; fare_iqd: number; board: number; drop: number };
 type BookingLock = { id: string; trip_id: string; status: string; amount: number; valid: boolean };
@@ -32,13 +36,28 @@ type BookingLock = { id: string; trip_id: string; status: string; amount: number
 export class TransportBooking {
   constructor(@Inject(Database) private readonly db: Database) {}
 
-  async stops() {
-    return (await this.db.pool.query(`SELECT DISTINCT s.id,s.name_ar,s.name_en FROM stops s
+  async stops(actor?: Actor | null) {
+    return (await this.db.pool.query(`SELECT DISTINCT s.id,s.name_ar,s.name_en,g.name_ar AS governorate_ar,g.name_en AS governorate_en FROM stops s
       JOIN route_stops r ON r.stop_id=s.id JOIN trips t ON t.route_id=r.route_id
-      JOIN organizations o ON o.id=t.organization_id WHERE ${eligible} ORDER BY s.name_ar,s.id LIMIT 1000`)).rows;
+      LEFT JOIN governorates g ON g.id=s.governorate_id AND g.verified_at IS NOT NULL
+      JOIN organizations o ON o.id=t.organization_id WHERE ${eligible} ${academicAccess(1)} ORDER BY s.name_ar,s.id LIMIT 1000`,
+    [actor?.id ?? null])).rows;
   }
 
-  async discover(input: unknown) {
+  async pilot(actor?: Actor | null): Promise<BabilPilot | null> {
+    if (actor?.id !== babil.passenger) return null;
+    return await one<BabilPilot>(this.db.pool, `SELECT t.id, to_char(t.departure_at AT TIME ZONE 'Asia/Baghdad','YYYY-MM-DD') AS day,
+      t.departure_at, t.fare_iqd, json_build_object('id',s1.id,'name_ar',s1.name_ar,'name_en',s1.name_en) AS origin,
+      json_build_object('id',s2.id,'name_ar',s2.name_ar,'name_en',s2.name_en) AS destination
+      FROM trips t JOIN organizations o ON o.id=t.organization_id
+      JOIN route_stops r1 ON r1.route_id=t.route_id AND r1.position=0
+      JOIN route_stops r2 ON r2.route_id=t.route_id AND r2.position=1
+      JOIN stops s1 ON s1.id=r1.stop_id JOIN stops s2 ON s2.id=r2.stop_id
+      WHERE ${eligible} AND t.organization_id=$1 AND t.recurring_schedule_id=$2 ORDER BY t.departure_at LIMIT 1`,
+    [babil.organization, babil.bookingSchedule]) ?? null;
+  }
+
+  async discover(input: unknown, actor?: Actor | null) {
     const q = parse(searchTrips, input);
     if (q.from === q.to) fail(400, 'identical_stops');
     return (await this.db.pool.query(`SELECT t.id,o.name AS operator,v.label AS vehicle,r.name AS route,
@@ -48,21 +67,21 @@ export class TransportBooking {
       FROM trips t JOIN organizations o ON o.id=t.organization_id JOIN vehicles v ON v.id=t.vehicle_id
       JOIN routes r ON r.id=t.route_id JOIN route_stops r1 ON r1.route_id=t.route_id AND r1.stop_id=$1
       JOIN route_stops r2 ON r2.route_id=t.route_id AND r2.stop_id=$2
-      WHERE ${eligible} AND r1.position<r2.position AND t.departure_at>=($3::date::timestamp AT TIME ZONE 'Asia/Baghdad')-interval '2 days'
+      WHERE ${eligible} ${academicAccess(5)} AND r1.position<r2.position AND t.departure_at>=($3::date::timestamp AT TIME ZONE 'Asia/Baghdad')-interval '2 days'
       AND (t.departure_at + r1.offset_minutes * interval '1 minute') AT TIME ZONE 'Asia/Baghdad' >= $3::date
       AND (t.departure_at + r1.offset_minutes * interval '1 minute') AT TIME ZONE 'Asia/Baghdad' < $3::date+1
       ORDER BY CASE WHEN $4='fare' THEN t.fare_iqd END, departure_at,t.id LIMIT 100`,
-    [q.from, q.to, q.date, q.sort])).rows;
+    [q.from, q.to, q.date, q.sort, actor?.id ?? null])).rows;
   }
 
-  async seats(id: string, input: unknown) {
+  async seats(id: string, input: unknown, actor?: Actor | null) {
     const q = parse(segment, input);
     const result = await this.db.pool.query(`SELECT seat.label,seat.row_number,seat.column_number,${vacant} AS available
       FROM trips t JOIN organizations o ON o.id=t.organization_id JOIN seats seat ON seat.vehicle_id=t.vehicle_id
       JOIN route_stops r1 ON r1.route_id=t.route_id AND r1.stop_id=$2
       JOIN route_stops r2 ON r2.route_id=t.route_id AND r2.stop_id=$3
-      WHERE t.id=$1 AND ${eligible} AND r1.position<r2.position ORDER BY seat.row_number,seat.column_number`,
-    [id, q.from, q.to]);
+      WHERE t.id=$1 AND ${eligible} ${academicAccess(4)} AND r1.position<r2.position ORDER BY seat.row_number,seat.column_number`,
+    [id, q.from, q.to, actor?.id ?? null]);
     if (!result.rowCount) fail(404, 'trip_unavailable');
     return result.rows;
   }
@@ -95,8 +114,8 @@ export class TransportBooking {
           JOIN route_stops r1 ON r1.route_id=t.route_id AND r1.stop_id=$2
           JOIN route_stops r2 ON r2.route_id=t.route_id AND r2.stop_id=$3
           JOIN seats s ON s.vehicle_id=t.vehicle_id AND s.label=$4
-          WHERE t.id=$1 AND ${eligible} AND r1.position<r2.position FOR SHARE OF o,t`,
-        [input.tripId, input.from, input.to, input.seat]), 'trip_unavailable');
+          WHERE t.id=$1 AND ${eligible} ${academicAccess(5)} AND r1.position<r2.position FOR SHARE OF o,t`,
+        [input.tripId, input.from, input.to, input.seat, actor.id]), 'trip_unavailable');
         const active = await one<{ count: number }>(tx, `SELECT count(*)::integer AS count FROM bookings
           WHERE account_id=$1 AND status='held' AND expires_at>now()`, [actor.id]);
         if ((active?.count ?? 0) >= 4) fail(429, 'hold_limit');
