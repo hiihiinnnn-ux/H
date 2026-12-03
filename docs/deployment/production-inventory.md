@@ -30,6 +30,12 @@ Frankfurt places database data outside Iraq. The Vercel CDN, CI runners and exte
 
 Monthly infrastructure charges incurred by these DARB resources are **USD $0.00**.
 
+## Android redesign artifact
+
+On 3 December 2026, the Expo Free APK build `7c3a8293-4dbd-4476-b38c-d2a00878f168` produced DARB `0.2.0` (4) from `b1b1327b70238aca75d223bb0d27314e3ebb0606`. The file SHA-256 is `f33ce5c31aff3315054050f23b56a3fc436d60e09c1a8d04265b1571ed57d7ee`. APK Signature Scheme v2 verified. The signer matched the prior APK at `48d2bbfa39a5340839c6fd418236cb40d5ad4738356e3876bf1e8afac61e18e1`.
+
+The Android 30 emulator updated in place from `0.1.0` (2) and cold-launched without Metro. The installed APK used `com.darb.transport`, `darb://` and min SDK 24. Acceptance verified Arabic and English rendering, the Android date picker, discovering the restricted Babil trip, reserving a seat, confirming a pay-on-boarding ticket, opening a group schedule, and opening a previously saved QR ticket after a cold start in airplane mode and after reconnecting. Responsive web screenshots for the download section were captured from this APK with synthetic academic data. [Expo build](https://expo.dev/accounts/hhnhhnii-uxs-team/projects/darb/builds/7c3a8293-4dbd-4476-b38c-d2a00878f168) · [Android download page](https://darb-academic-web.vercel.app/ar/android)
+
 ## Account and release gates
 
 - Keep academic traffic within the included Render bandwidth and instance hours. The payment method permits bandwidth overages after the free allocation is exhausted.

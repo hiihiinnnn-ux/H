@@ -46,7 +46,7 @@ Keep DARB resources dedicated even when the owner uses the same provider account
 | `DARB_ANDROID_PACKAGE` | Expo config and EAS | Optional identity assertion. If supplied, it must equal `com.darb.transport`. Both signed profiles pin this value. |
 | `GOOGLE_SERVICES_JSON`, `EXPO_PUSH_ACCESS_TOKEN` | EAS file env and worker | FCM app config and Expo push authorization |
 | `EXPO_TOKEN` | GitHub Android workflow | Protected EAS authentication secret |
-| `DARB_ANDROID_RELEASE` | Passenger web server | Owner-approved JSON with `url`, `applicationId`, `version`, `sha256`, `signingSha256`. Set `applicationId` to `com.darb.transport` and use the verified HTTPS Expo APK artifact URL. |
+| `DARB_ANDROID_RELEASE` | Passenger web server | Owner-approved JSON with `url`, `applicationId`, `version`, `sha256`, `signingSha256`, and optional `screenshots`. Set `applicationId` to `com.darb.transport` and use the verified HTTPS Expo APK artifact URL. |
 | `DARB_PASSENGER_ORIGIN`, `DARB_OPERATOR_ORIGIN`, `DARB_ADMIN_ORIGIN` | Passenger web server | Optional HTTPS origin overrides for the unified homepage. Defaults use the three dedicated academic aliases. |
 
 Use credential stores for secrets and verified EAS production environment settings for cloud bundling. Browser clients receive no provider or database credentials. Configure exports and OAuth integrations only after owner approval.
@@ -100,6 +100,8 @@ Before requesting a cloud build, confirm the EAS account is on Free and has quot
 For internal Android distribution, download the artifact from the authenticated EAS build page, verify its checksum and signing certificate with the distributor, and install on an authorized handset. If prompted, allow installation from the approved source and turn that permission off afterwards. A signed standalone APK starts independently of Expo Go and Metro. Test the installed build with airplane mode, denied camera and location permissions, app reactivation, and sign-out. The AAB is uploaded through Play distribution and is not directly installed as an APK. [EAS APK configuration](https://docs.expo.dev/build-reference/apk/)
 
 For public distribution, run `apksigner verify --print-certs <apk>`, confirm `apkanalyzer manifest application-id <apk>` returns `com.darb.transport`, and compute the file SHA-256. After the owner authorizes sharing, verify from a signed-out session that the direct Expo APK artifact URL returns the exact approved bytes. Record its URL, application ID and digests in the production web project’s `DARB_ANDROID_RELEASE`. The bilingual pages at `/ar/android` and `/en/android` show an unavailable state when the manifest is absent or invalid. Clear the manifest if the artifact is withdrawn or becomes unavailable. [Expo internal distribution and access settings](https://docs.expo.dev/build/internal-distribution/)
+
+Capture homepage previews from the verified APK on an authorized device or emulator. Put the Arabic and English captures under `apps/web/public/android-screenshots` and use the paths `/android-screenshots/<version>-ar.webp` and `/android-screenshots/<version>-en.webp` in `screenshots.ar` and `screenshots.en`. The homepage uses only same-site captures for the approved APK version.
 
 ### No-service-fee Android build
 
