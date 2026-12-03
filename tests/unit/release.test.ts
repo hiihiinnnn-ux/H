@@ -4,12 +4,14 @@ import { approvedAndroidRelease } from '../../apps/web/lib/android-release';
 import { validateAndroidRelease } from '../../apps/mobile/app.config';
 import { proxy } from '../../packages/ui-web/src/proxy';
 
-test('Android release metadata accepts only a signed manifest and APK from the H repository', () => {
-  const metadata = {url:'https://github.com/hiihiinnnn-ux/H/releases/download/v1.0.0/darb.apk',
+test('Android release metadata requires an Expo APK URL and artifact and signer fingerprints', () => {
+  const metadata = {url:'https://expo.dev/artifacts/eas/test-only-artifact.apk',
     version:'1.0.0',sha256:'a'.repeat(64),signingSha256:'b'.repeat(64)};
   assert.deepEqual(approvedAndroidRelease(JSON.stringify(metadata)),metadata);
   assert.equal(approvedAndroidRelease(undefined),null);
   assert.equal(approvedAndroidRelease(JSON.stringify({...metadata,url:'https://cdn.invalid/darb.apk'})),null);
+  assert.equal(approvedAndroidRelease(JSON.stringify({...metadata,url:metadata.url.replace('.apk','.aab')})),null);
+  assert.equal(approvedAndroidRelease(JSON.stringify({...metadata,url:metadata.url+'?token=test'})),null);
   assert.equal(approvedAndroidRelease(JSON.stringify({...metadata,signingSha256:'bad'})),null);
 });
 

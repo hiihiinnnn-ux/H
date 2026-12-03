@@ -6,9 +6,9 @@ export function approvedAndroidRelease(value: string | undefined) {
     if (typeof version !== 'string' || !/^\d+\.\d+\.\d+(?:[-+][\w.-]+)?$/.test(version) ||
         typeof sha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(sha256) ||
         typeof signingSha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(signingSha256) ||
-        artifact.origin !== 'https://github.com' || artifact.username || artifact.password ||
+        artifact.origin !== 'https://expo.dev' || artifact.username || artifact.password ||
         artifact.search || artifact.hash ||
-        !/^\/hiihiinnnn-ux\/H\/releases\/download\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+\.apk$/.test(artifact.pathname)) return null;
+        !/^\/artifacts\/eas\/[A-Za-z0-9_-]+\.apk$/.test(artifact.pathname)) return null;
     return { url: artifact.href, version, sha256: sha256.toLowerCase(), signingSha256: signingSha256.toLowerCase() };
   } catch { return null; }
 }

@@ -42,7 +42,7 @@ Use provider-generated hostnames, leave integrations disabled and keep the month
 | `EXPO_OWNER`, `EXPO_PROJECT_ID`, `DARB_ANDROID_PACKAGE`, `EXPO_PUBLIC_API_URL` | Expo config and EAS | Owner, existing project ID, stable application ID and public API URL |
 | `GOOGLE_SERVICES_JSON`, `EXPO_PUSH_ACCESS_TOKEN` | EAS file env and worker | FCM app config and Expo push authorization |
 | `EXPO_TOKEN` | GitHub Android workflow | Protected EAS authentication secret |
-| `DARB_ANDROID_RELEASE` | Passenger web server | Owner-approved JSON with `url`, `version`, `sha256`, `signingSha256`. The approved URL must be a GitHub H release APK asset. |
+| `DARB_ANDROID_RELEASE` | Passenger web server | Owner-approved JSON with `url`, `version`, `sha256`, `signingSha256`. Use the verified HTTPS Expo APK artifact URL. |
 
 Use credential stores for secrets and verified EAS production environment settings for cloud bundling. Browser clients receive no provider or database credentials. Configure exports and OAuth integrations only after owner approval.
 
@@ -65,7 +65,7 @@ After migrating the isolated local database, run `docker compose -f infrastructu
 
 ## Android
 
-From `apps/mobile` after linking the EAS project:
+Run these from `apps/mobile` on an authorized machine after authenticating to Expo and linking the project. Private GitHub repositories on Free can use this command-line path. Use the manual CI workflow only if the existing GitHub account already supports protected environments on private repositories. [GitHub environment eligibility](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments)
 
 ```bash
 npx eas-cli build --platform android --profile development
@@ -77,7 +77,7 @@ The APK profile requests a signed standalone Android APK for direct installation
 
 For internal Android distribution, download the artifact from the authenticated EAS build page, verify its checksum and signing certificate with the distributor, and install on an authorized handset. If prompted, allow installation from the approved source and turn that permission off afterwards. A signed standalone APK starts independently of Expo Go and Metro. Test the installed build with airplane mode, denied camera and location permissions, app reactivation, and sign-out. The AAB is uploaded through Play distribution and is not directly installed as an APK. [EAS APK configuration](https://docs.expo.dev/build-reference/apk/)
 
-For public distribution, run `apksigner verify --print-certs <apk>`, compare the package with the approved application ID using the Android SDK, and compute the file SHA-256. Publish only the accepted APK to a versioned release in H. Record its URL and digests in the production web project’s `DARB_ANDROID_RELEASE` after approval. The bilingual pages at `/ar/android` and `/en/android` show availability when the manifest is absent or invalid, and do not link to an artifact before that release step.
+For public distribution, run `apksigner verify --print-certs <apk>`, compare the package with the approved application ID using the Android SDK, and compute the file SHA-256. After the owner authorizes sharing, verify from a signed-out session that the direct Expo APK artifact URL returns the exact approved bytes. Record its URL and digests in the production web project’s `DARB_ANDROID_RELEASE`. The bilingual pages at `/ar/android` and `/en/android` show an unavailable state when the manifest is absent or invalid. Clear the manifest if the artifact is withdrawn or becomes unavailable. [Expo internal distribution and access settings](https://docs.expo.dev/build/internal-distribution/)
 
 ### No-service-fee Android build
 
