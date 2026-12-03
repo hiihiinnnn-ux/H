@@ -131,6 +131,32 @@ test('invited Babil passenger discovers the academic trip and gets a real QR tic
   await expect(page.getByRole('img',{name:'Ticket QR code'})).toBeVisible();
   await page.getByRole('button',{name:'Cancel booking',exact:true}).first().click();
   await expect(page.getByRole('img',{name:'Ticket QR code'})).toHaveCount(0);
+  await page.goto('/en/groups');
+  const line = page.getByRole('article').filter({has:page.getByRole('heading',{name:/University of Babylon Transport Line/})});
+  await expect(line).toBeVisible();
+  const join = line.getByRole('button',{name:'Join group'});
+  if (await join.count()) await join.click();
+  await expect(line.getByText('Active membership',{exact:true})).toBeVisible();
+  await line.getByRole('button',{name:'Details',exact:true}).click();
+  await expect(line.getByRole('heading',{name:'Bus schedule',exact:true})).toBeVisible();
+});
+
+test('Babil operator can filter the real trip table by Baghdad departure date',async({page})=>{
+  const password='Isolated integration password 2026';
+  const day=await seedBabil(db,{owner:`${password} owner`,driver:`${password} driver`,passenger:`${password} passenger`});
+  await page.goto('http://127.0.0.1:3001/en');
+  await page.getByLabel('Email address').fill('owner.babil@academic.darb.invalid');
+  await page.getByLabel('Password',{exact:true}).fill(`${password} owner`);
+  await page.locator('form').getByRole('button',{name:'Sign in'}).click();
+  await page.getByRole('button',{name:/Babil Academic Operator/}).click();
+  await page.getByRole('link',{name:'Trip scheduling',exact:true}).click();
+  const board=page.locator('.trip-board');
+  await board.getByLabel('Departure date').fill(day);
+  await expect(board.getByRole('row').filter({hasText:/Hillah to University of Babylon/})).toBeVisible();
+  await board.getByLabel('Departure date').fill(baghdadDay(new Date(Date.now()+60*86400_000)));
+  await expect(board.getByText('No records.',{exact:true})).toBeVisible();
+  await board.getByRole('button',{name:'Show all trips'}).click();
+  await expect(board.getByRole('row').filter({hasText:/Hillah to University of Babylon/}).first()).toBeVisible();
 });
 
 test('operator and administration present separate localized sign-in surfaces',async({page})=>{

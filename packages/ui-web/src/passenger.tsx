@@ -310,17 +310,26 @@ function TransportGroups({ locale, actor, mine }: { locale: Locale; actor?: Acto
   return <section className="section"><h1>{mine ? pick(locale,'كروباتي','My groups') : t.groups}</h1><Notice {...a} locale={locale} />
     {mine && actor === null && <a className="button" href={`/${locale}/profile`}>{t.signIn}</a>}
     {groups?.length === 0 && <Empty>{t.noGroups}</Empty>}
-    {groups?.map(group => <article key={group.id} id={`group-${group.id}`} className="card home-group">
-      <h2>{group.name}</h2><p>{group.operator} · {currency(group.fare_iqd,locale)} / {group.period_days} {pick(locale,'يوم','days')}</p>
-      <div className="actions">{group.membership === 'active' ? <button onClick={() => void a.run(() => detail(group.id))}>{t.share}</button>
-        : group.membership === 'requested' ? <strong>{pick(locale,'بانتظار موافقة المشغّل','Waiting for operator approval')}</strong>
+    {groups?.map(group => <article key={group.id} id={`group-${group.id}`} className="card home-group group-catalog-card">
+      <div className="heading"><div><h2>{group.name}</h2><p className="muted">{group.operator}</p></div>
+        <p><strong className="fare">{currency(group.fare_iqd,locale)}</strong> / {group.period_days} {pick(locale,'يوم','days')}</p></div>
+      <p className="muted">{pick(locale,'سعة الكروب','Group capacity')} <bdi>{group.capacity}</bdi></p>
+      <div className="actions">{group.membership === 'active' ? <>
+        <span className="membership-status">{pick(locale,'عضويتك فعّالة','Active membership')}</span>
+        <button onClick={() => void a.run(() => detail(group.id))}>{t.share}</button>
+      </> : group.membership === 'requested' ? <span className="membership-status">{pick(locale,'بانتظار موافقة المشغّل','Waiting for operator approval')}</span>
+        : group.membership === 'removed' ? <span className="membership-status">{pick(locale,'العضوية ملغاة','Membership ended')}</span>
         : actor ? <button onClick={() => void a.run(async () => { await api(`groups/${group.id}/join`,'POST'); await load(); })}>{t.join}</button>
         : <a className="button" href={`/${locale}/profile`}>{t.signIn}</a>}</div>
-      {actor && open?.id === group.id && <div className="card">
+      {actor && open?.id === group.id && <div className="group-details">
+        <h3>{pick(locale,'وين يصعدون الركاب؟','Boarding stops')}</h3>
         <p>{open.details.stops.map(stop => locale === 'ar' ? stop.name_ar : stop.name_en).join(' · ')}</p>
         <h3>{pick(locale,'الاشتراكات','Subscriptions')}</h3>
-        {open.details.subscriptions.length ? <ul>{open.details.subscriptions.map(s => <li key={s.id}>{dateTime(s.starts_at,locale)} · {dateTime(s.ends_at,locale)} · {currency(s.fare_iqd,locale)}</li>)}</ul>
+        {open.details.subscriptions.length ? <ul className="data-list">{open.details.subscriptions.map(s => <li key={s.id}>
+          {dateTime(s.starts_at,locale)} · {dateTime(s.ends_at,locale)} · {currency(s.fare_iqd,locale)}
+        </li>)}</ul>
           : <Empty>{pick(locale,'ماكو اشتراك مسجل. تواصل مع المشغّل بخصوص الدفع.','No subscription recorded. Contact the operator for payment.')}</Empty>}
+        <h3>{pick(locale,'مواعيد الباص','Bus schedule')}</h3>
         {open.details.trips.map(trip => <div className="card" key={trip.id}><time dateTime={trip.departure_at}>{dateTime(trip.departure_at,locale)}</time>
           <div className="actions"><button className="quiet" onClick={() => setTrack(track === trip.id ? '' : trip.id)}>{t.track}</button>
             {trip.status === 'published' && <button className="quiet" disabled={trip.attendance === 'absent'} onClick={() => void a.run(async () => {
