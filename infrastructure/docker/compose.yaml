@@ -14,7 +14,32 @@ services:
       retries: 10
   redis:
     image: redis:7-alpine
-    command: ["redis-server", "--maxmemory-policy", "noeviction"]
+    command: ["redis-server", "--maxmemory-policy", "noeviction", "--appendonly", "yes", "--appendfsync", "everysec"]
     ports: ["127.0.0.1:6379:6379"]
+    volumes: [darb_dev_redis:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  worker:
+    profiles: [worker]
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile
+    command: ["pnpm", "--filter", "@darb/worker", "start"]
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 25s
+    mem_limit: 512m
+    cpus: 0.5
+    environment:
+      DATABASE_URL: ${DARB_WORKER_DATABASE_URL:-postgresql://darb:darb_local_only@postgres:5432/darb}
+      REDIS_URL: redis://redis:6379
+      DATABASE_POOL_MAX: "2"
+    depends_on:
+      redis:
+        condition: service_healthy
 volumes:
   darb_dev_postgres:
+  darb_dev_redis:

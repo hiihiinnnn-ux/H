@@ -1,4 +1,4 @@
-appId: space.elsai.darb
+appId: com.darb.transport
 ---
 - launchApp
 - assertVisible: "وين وجهتك؟"
@@ -7,5 +7,5 @@ appId: space.elsai.darb
 - assertVisible: "Profile"
 - tapOn: "Home"
 - assertVisible: "Where are you going?"
-- tapOn: "Tickets"
+- openLink: darb://tickets
 - assertVisible: "Tickets"

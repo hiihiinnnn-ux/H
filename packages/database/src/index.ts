@@ -10,7 +10,9 @@ export class Database {
 
   constructor(connectionString = process.env.DATABASE_URL) {
     if (!connectionString) throw new Error('DATABASE_URL is required');
-    this.pool = new Pool({ connectionString, max: 12, connectionTimeoutMillis: 5_000,
+    const max = Number(process.env.DATABASE_POOL_MAX ?? 12);
+    if (!Number.isInteger(max) || max < 1 || max > 12) throw new Error('DATABASE_POOL_MAX must be between 1 and 12');
+    this.pool = new Pool({ connectionString, max, connectionTimeoutMillis: 5_000,
       statement_timeout: 10_000, idle_in_transaction_session_timeout: 15_000 });
     this.prisma = new PrismaClient({ adapter: new PrismaPg(this.pool) });
     this.pool.on('error', () => console.error('Idle PostgreSQL connection failed'));

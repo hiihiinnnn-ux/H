@@ -1,6 +1,9 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useEffectEvent, useState, type ReactNode } from 'react';
+import { AppState } from 'react-native';
+import NetInfo from '@react-native-community/netinfo';
 import * as SecureStore from 'expo-secure-store';
 import { ApiError, client, type Actor, type Credentials, type Locale, type Ticket } from '@darb/shared';
+import { mayUseOfflineTicket } from './ticket-sync';
 
 const tokenKey = 'darb.session';
 const apiBase = process.env.EXPO_PUBLIC_API_URL ?? (__DEV__ ? 'http://10.0.2.2:4000/v1/' : '');
@@ -11,6 +14,12 @@ export function backgroundApi(token: string) { return client(apiBase, () => toke
 const profileKey = 'darb.profile';
 const ticketListKey = (id: string) => `darb.tickets.${id}`;
 const ticketKey = (id: string, ticket: string) => `darb.ticket.${id}.${ticket}`;
+let pendingCache = Promise.resolve();
+function updateCache(work: () => Promise<void>) {
+  const next = pendingCache.then(work, work);
+  pendingCache = next.catch(() => undefined);
+  return next;
+}
 
 export async function savedTickets(id: string) {
   const list = JSON.parse(await SecureStore.getItemAsync(ticketListKey(id)) ?? '[]') as string[];
@@ -20,16 +29,27 @@ export async function savedTickets(id: string) {
   }));
   return results.filter((ticket): ticket is Ticket => !!ticket);
 }
-export async function saveTicket(id: string, ticket: Ticket) {
-  const initial = JSON.parse(await SecureStore.getItemAsync(ticketListKey(id)) ?? '[]') as string[];
-  const list = [ticket.id, ...initial.filter(key=>key!==ticket.id)];
-  await SecureStore.setItemAsync(ticketKey(id,ticket.id), JSON.stringify(ticket));
-  await SecureStore.setItemAsync(ticketListKey(id),JSON.stringify(list.slice(0,24)));
-  await Promise.all(list.slice(24).map(key=>SecureStore.deleteItemAsync(ticketKey(id,key))));
+export function saveTicket(id: string, ticket: Ticket) {
+  return updateCache(async () => {
+    const initial = JSON.parse(await SecureStore.getItemAsync(ticketListKey(id)) ?? '[]') as string[];
+    const list = [ticket.id, ...initial.filter(key=>key!==ticket.id)];
+    await SecureStore.setItemAsync(ticketKey(id,ticket.id), JSON.stringify(ticket));
+    await SecureStore.setItemAsync(ticketListKey(id),JSON.stringify(list.slice(0,24)));
+    await Promise.all(list.slice(24).map(key=>SecureStore.deleteItemAsync(ticketKey(id,key))));
+  });
 }
-async function clearTickets(id: string) {
-  const list = JSON.parse(await SecureStore.getItemAsync(ticketListKey(id)) ?? '[]') as string[];
-  await Promise.all([...list.map(key=>SecureStore.deleteItemAsync(ticketKey(id,key))),SecureStore.deleteItemAsync(ticketListKey(id))]);
+export function removeSavedTicket(id: string, bookingId: string) {
+  return updateCache(async () => {
+    const list = JSON.parse(await SecureStore.getItemAsync(ticketListKey(id)) ?? '[]') as string[];
+    await SecureStore.deleteItemAsync(ticketKey(id,bookingId));
+    await SecureStore.setItemAsync(ticketListKey(id),JSON.stringify(list.filter(key=>key!==bookingId)));
+  });
+}
+function clearTickets(id: string) {
+  return updateCache(async () => {
+    const list = JSON.parse(await SecureStore.getItemAsync(ticketListKey(id)) ?? '[]') as string[];
+    await Promise.all([...list.map(key=>SecureStore.deleteItemAsync(ticketKey(id,key))),SecureStore.deleteItemAsync(ticketListKey(id))]);
+  });
 }
 
 type Session = {
@@ -69,9 +89,34 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       try { await setProfile(await api('auth/me')); }
       catch (error) {
         if (error instanceof ApiError && error.status===401) await clear(profile);
-        else { setActor(profile);setOffline(true); }
+        else if (mayUseOfflineTicket(error)) { setActor(profile);setOffline(true); }
       }
     })().catch(() => setOffline(true)).finally(() => setReady(true));
+  }, []);
+  const reconnect = useEffectEvent(async () => {
+    const token = currentToken;
+    if (!ready || !token) return;
+    try {
+      const profile = await api<Actor>('auth/me');
+      if (currentToken === token) await setProfile(profile);
+    } catch (error) {
+      if (currentToken !== token) return;
+      if (error instanceof ApiError && error.status === 401) await clear(actor);
+      else if (mayUseOfflineTicket(error)) setOffline(true);
+    }
+  });
+  useEffect(() => {
+    let connected = true;
+    const cancel = NetInfo.addEventListener(state => {
+      const available = state.isConnected !== false && state.isInternetReachable !== false;
+      if (available && !connected) void reconnect().catch(() => undefined);
+      if (!available && currentToken) setOffline(true);
+      connected = available;
+    });
+    const appState = AppState.addEventListener('change', state => {
+      if (state === 'active') void reconnect().catch(() => undefined);
+    });
+    return () => { cancel(); appState.remove(); };
   }, []);
   return <Context.Provider value={{
     locale, actor, ready, offline,

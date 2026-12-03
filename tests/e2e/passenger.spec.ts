@@ -79,3 +79,14 @@ test('operator and administration present separate localized sign-in surfaces',a
   await expect(page.getByLabel('Verification code')).toBeVisible();
   await expect(page.getByRole('button',{name:'Create account'})).toHaveCount(0);
 });
+
+test('Android download pages are bilingual and withhold unapproved APKs',async({page})=>{
+  await page.goto('/ar');
+  await page.getByRole('link',{name:'تطبيق أندرويد'}).click();
+  await expect(page.locator('html')).toHaveAttribute('dir','rtl');
+  await expect(page.getByRole('heading',{name:'تطبيق درب لأندرويد'})).toBeVisible();
+  await expect(page.getByRole('link',{name:'تنزيل التطبيق (APK)'})).toHaveCount(0);
+  await page.getByRole('link',{name:'English'}).click();
+  await expect(page.locator('html')).toHaveAttribute('dir','ltr');
+  await expect(page.getByText('An Android download is currently unavailable.')).toBeVisible();
+});

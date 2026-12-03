@@ -12,6 +12,7 @@ export const form = (event: FormEvent<HTMLFormElement>) => {
 export const value = (data: FormData, name: string) => String(data.get(name) ?? '');
 
 const errors: Record<string, [string, string]> = {
+  subscription_changed: ['تغيّر تاريخ الاشتراك. حدّث القائمة قبل التجديد.', 'The subscription changed. Refresh the roster before renewing.'],
   sign_in_required: ['سجّل دخولك حتى تكمّل.', 'Sign in to continue.'],
   invalid_credentials: ['بيانات الدخول غير صحيحة.', 'The sign-in details are incorrect.'],
   mfa_required: ['أدخل رمز المصادقة من تطبيقك.', 'Enter the code from your authenticator.'],
@@ -81,7 +82,8 @@ export function Shell({ locale, view, portal, children }: {
         lang={locale === 'ar' ? 'en' : 'ar'}>{text.language}</a>
     </div></header>
     <main id="main">{children}</main>
-    <footer><div><span className="wordmark">{brand[locale]}</span><span>{pick(locale, 'رحلات الباص في العراق', 'Bus travel in Iraq')}</span></div></footer>
+    <footer><div><span className="wordmark">{brand[locale]}</span><span>{pick(locale, 'رحلات الباص في العراق', 'Bus travel in Iraq')}</span>
+      {!portal && <a href={`${base}/android`}>{pick(locale, 'تطبيق أندرويد', 'Android app')}</a>}</div></footer>
   </>;
 }
 

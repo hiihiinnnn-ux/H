@@ -12,14 +12,18 @@
     "apk": {
       "distribution": "internal",
       "environment": "production",
+      "env": { "DARB_ANDROID_PACKAGE": "com.darb.transport" },
       "android": {
+        "credentialsSource": "remote",
         "buildType": "apk"
       },
       "autoIncrement": true
     },
     "production": {
       "environment": "production",
+      "env": { "DARB_ANDROID_PACKAGE": "com.darb.transport" },
       "android": {
+        "credentialsSource": "remote",
         "buildType": "app-bundle"
       },
       "autoIncrement": true

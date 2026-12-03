@@ -29,6 +29,7 @@ export const searchTrips = z.object({ from: uuid, to: uuid, date: day, sort: z.e
 export const segment = z.object({ from: uuid, to: uuid });
 export const holdSeat = segment.extend({ tripId: uuid, seat: z.string().min(1).max(12), key: idempotencyKey });
 export const stopInput = z.object({
+  governorateId: z.string().regex(/^(?:IQG\d{2}|darb-halabja)$/).optional(),
   nameAr: title, nameEn: title, kind: z.enum(['stop', 'terminal']).default('stop'),
   latitude: z.number().min(-90).max(90).optional(), longitude: z.number().min(-180).max(180).optional(),
 }).refine(value => (value.latitude === undefined) === (value.longitude === undefined));
